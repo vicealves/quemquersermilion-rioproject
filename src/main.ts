@@ -92,6 +92,7 @@ function answer(option: number): void {
     const quitOpen = app.querySelector<HTMLDialogElement>('#quit')?.open;
     match = revealAnswer(submitted);
     show(matchView(match), '.feedback .btn');
+    window.scrollTo(0, document.documentElement.scrollHeight); // Em ecrãs baixos, mostra todas as respostas.
     if (quitOpen) app.querySelector<HTMLDialogElement>('#quit')?.showModal();
     const q = currentQuestion(match);
     live.textContent = isCorrect(match) ? 'Resposta certa.' : `Resposta errada. A certa é ${q.options[q.correctOptionIndex]}.`;

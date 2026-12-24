@@ -32,7 +32,7 @@ const HELPS: [Help, string][] = [['metade', '50:50'], ['publico', 'Público'], [
 function helpBar(m: Match): string {
   return `<div class="helps" role="group" aria-label="Ajudas">${HELPS.map(([id, label]) => {
     const used = m.usedHelps.includes(id);
-    return `<button class="help ${used ? 'used' : ''}" data-help="${id}" ${canUse(m, id) ? '' : 'disabled'}>${ICONS[id]}<span>${label}${used ? '<span class="sr-only"> (usada)</span>' : ''}</span></button>`;
+    return `<button class="help ${used ? 'used' : ''}" data-help="${id}" ${canUse(m, id) ? '' : 'disabled'}>${ICONS[id]}<span>${label}${used ? '<small>Usada</small>' : ''}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -42,6 +42,17 @@ function stairs(reached: number, extra = ''): string {
     (_, i) => `<i class="${i < reached ? 'on' : ''}" style="--i:${i}">${i === Math.max(0, reached - 1) ? '<b class="ball"></b>' : ''}</i>`,
   ).join('');
   return `<div class="stairs ${extra}" style="--n:${LADDER.length}" aria-hidden="true">${steps}</div>`;
+}
+
+/** Progresso da partida: degraus feitos (cheios), o atual (com a bola) e os que faltam (vazios). */
+function progress(m: Match): string {
+  const revealed = m.phase === 'revealed';
+  const right = revealed && isCorrect(m);
+  const now = right ? 'on cheer' : revealed ? 'now miss' : 'now';
+  const steps = m.questions.map((_, i) =>
+    i === m.index ? `<i class="${now}" style="--i:${i}"><b class="ball"></b></i>` : `<i class="${i < m.index ? 'on' : 'todo'}" style="--i:${i}"></i>`).join('');
+  return `<div class="progress">${revealed ? '' : `<p class="stake"><span>Se acertares ficas com </span><strong>${pts(LADDER[m.index]!)} pontos</strong></p>`}
+      <div class="stairs ${m.phase === 'question' && m.index > 0 ? 'hop' : ''}" style="--n:${m.questions.length}" aria-hidden="true">${steps}</div></div>`;
 }
 
 /** Só em desenvolvimento: o build apaga esta aba, por isso nunca chega aos jogadores. */
@@ -137,7 +148,7 @@ function profileTab({ profile: p }: HomeState): string {
 
 function rulesTab(): string {
   return `<h1 tabindex="-1">Regras</h1>
-    <p>Responde a ${LADDER.length} perguntas. Antes de começar, escolhes a dificuldade (${Object.values(DIFFICULTIES).join(', ')}) e o tema, ou todos misturados. As perguntas são todas dessa dificuldade e ficam mais puxadas ao longo da partida. Cada resposta certa sobe um degrau. Se errares, a partida termina e ficas com os pontos do último degrau.</p>
+    <p>Responde a ${LADDER.length} perguntas. Antes de começar, escolhes a dificuldade (${Object.values(DIFFICULTIES).join(', ')}) e o tema, ou todos misturados. As perguntas são todas dessa dificuldade e ficam mais puxadas ao longo da partida. Ao tocar numa opção, a resposta fica dada. Cada resposta certa sobe um degrau. Se errares, a partida termina e ficas com os pontos do último degrau.</p>
     <h2>Ajudas</h2><p>Podes usar cada uma uma vez por partida.</p>
     <dl class="rules"><div><dt>50:50</dt><dd>Elimina duas respostas erradas.</dd></div><div><dt>Público</dt><dd>Mostra os votos de um público simulado. Pode enganar-se.</dd></div><div><dt>Trocar</dt><dd>Muda a pergunta por outra do mesmo nível.</dd></div></dl>
     <h2>Degraus</h2>
@@ -156,15 +167,16 @@ export function matchView(m: Match, still = false): string {
       let tag = '';
       if (revealed && i === q.correctOptionIndex) [cls, tag] = ['right', 'Certa'];
       else if (revealed && i === m.selected) [cls, tag] = ['wrong', 'Errada'];
-      else if (i === m.selected) [cls, tag] = ['picked', 'A tua resposta'];
+      else if (i === m.selected) [cls, tag] = ['picked', 'Escolhida'];
       else if (m.phase !== 'question') cls = 'dim';
       const gone = m.hidden.includes(i);
       const votes = m.poll && !gone ? m.poll[i]! : null;
       if (gone) cls = 'gone';
       if (votes !== null) cls += ' voted';
-      const mark = cls === 'right' ? ICONS.ok : cls === 'wrong' ? ICONS.close : 'ABCD'[i];
+      const side = [gone ? 'Eliminada' : tag, votes !== null ? `${votes}%` : ''].filter(Boolean).map((t) => `<em>${t}</em>`).join('');
+      const mark = tag === 'Certa' ? ICONS.ok : tag === 'Errada' || gone ? ICONS.close : 'ABCD'[i];
       return `<button class="option ${cls}" style="--i:${i};--v:${votes ?? 0}%" data-option="${i}" ${m.phase === 'question' && !gone ? '' : 'disabled'}>
-        <span class="mark">${mark}</span><span class="text">${esc(text)}</span>${gone ? '<em>Eliminada</em>' : ''}${votes !== null ? `<em>${votes}%</em>` : ''}${tag ? `<em>${tag}</em>` : ''}</button>`;
+        <span class="mark">${mark}</span><span class="text">${esc(text)}</span>${side ? `<span class="side">${side}</span>` : ''}</button>`;
     })
     .join('');
   const last = m.index === m.questions.length - 1;
@@ -173,11 +185,11 @@ export function matchView(m: Match, still = false): string {
       <p>${right ? `Tens ${pts(scoreFor(m.correctCount, LADDER))} pontos.` : `A resposta certa é: ${esc(q.options[q.correctOptionIndex]!).replace(/\.$/, '')}.`} ${esc(q.explanation ?? '')}</p>
       <button class="btn" data-action="next">${right && !last ? 'Próxima pergunta' : 'Ver resultado'}</button></section>`
     : '';
-  return `<main class="match phase-${m.phase} ${still ? 'still' : ''}"><header><button class="quit" data-action="quit" aria-label="Sair da partida">${ICONS.close}</button>
-      <p>Pergunta ${m.index + 1} de ${m.questions.length}</p><strong>${pts(scoreFor(m.correctCount, LADDER))} pts</strong></header>
-    ${stairs(m.correctCount, right ? 'hop' : '')}
-    <div class="ask"><p class="cat"><span class="level ${q.difficulty}">${DIFFICULTIES[q.difficulty]}</span>${THEMES[q.category].label}</p><h1 tabindex="-1">${esc(q.question)}</h1></div>
-    ${revealed ? '' : helpBar(m)}<div class="options">${options}</div>${feedback}</main>
+  return `<main class="match phase-${m.phase} ${still ? 'still' : ''}"><div class="top"><header><button class="quit" data-action="quit" aria-label="Sair da partida">${ICONS.close}</button>
+      <p>Pergunta <strong>${m.index + 1}</strong> de ${m.questions.length}</p><p class="points"><span>Pontos</span> <strong>${pts(scoreFor(m.correctCount, LADDER))}</strong></p></header>
+    ${progress(m)}</div>
+    <div class="ask"><p class="cat"><span class="level ${q.difficulty}">${DIFFICULTIES[q.difficulty]}</span><span aria-hidden="true">${THEMES[q.category].icon}</span>${THEMES[q.category].label}</p><h1 tabindex="-1" ${q.question.length > 90 ? 'class="long"' : ''}>${esc(q.question)}</h1></div>
+    ${revealed ? '' : helpBar(m)}${m.index === 0 && !revealed ? '<p class="hint">Um toque e a resposta fica dada.</p>' : ''}<div class="options">${options}</div>${feedback}</main>
     <dialog id="quit"><h2>Sair da partida?</h2><p>Esta partida não conta para os recordes.</p>
       <button class="btn" data-action="stay">Continuar a jogar</button><button class="btn quiet" data-action="home">Sair</button></dialog>`;
 }
