@@ -4,11 +4,12 @@ import { APP_NAME, DIFFICULTIES, LADDER, LEVEL_PLAN, REVEAL_DELAY_MS } from './c
 import { QUESTIONS } from './data/questions';
 import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFor, submitAnswer } from './game/match';
 import { applyHelp } from './game/helps';
-import { pickQuestions, validateQuestions } from './game/questions';
-import { AVATARS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
+import { pickQuestions, readiness, validateQuestions } from './game/questions';
+import { COLORS, ICONS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
 import { addResult, loadRecords, saveRecords } from './game/records';
 import type { Difficulty, Help, Match, ThemeId } from './game/types';
-import { bestText, errorView, homeView, matchView, resultView, type Tab } from './ui/views';
+import { setLook } from './ui/look';
+import { errorView, homeView, matchView, resultView, setupView, type Tab } from './ui/views';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const live = document.querySelector<HTMLDivElement>('#live')!;
@@ -19,6 +20,7 @@ if (errors.length) console.error('Perguntas inválidas ignoradas:\n' + errors.jo
 
 let tab: Tab = 'jogar';
 let mode: Difficulty = 'facil';
+let theme: ThemeId | null = null;
 let match: Match | null = null;
 let records = loadRecords();
 let profile = loadProfile();
@@ -31,13 +33,13 @@ function show(html: string, focus = 'h1'): void {
 function goHome(next: Tab = 'jogar'): void {
   match = null;
   tab = next;
-  show(homeView(tab, { records, profile, mode }));
+  show(homeView(tab, { records, profile }));
   window.scrollTo(0, 0);
 }
 
 /** A bola da escada tem a cor da personagem. */
 function paintBall(): void {
-  document.documentElement.style.setProperty('--ball', AVATARS[profile.avatar]!.color);
+  document.documentElement.style.setProperty('--ball', COLORS[profile.color]!.color);
 }
 
 function submitProfile(form: HTMLFormElement): void {
@@ -50,15 +52,26 @@ function submitProfile(form: HTMLFormElement): void {
   input.setAttribute('aria-invalid', String(error !== null));
   saved.textContent = '';
   if (error) return input.focus();
-  profile = { name: cleanName(name), avatar: Number(data.get('avatar')), favourite: (data.get('favourite') as ThemeId) || null };
+  profile = { name: cleanName(name), icon: Number(data.get('icon')), color: Number(data.get('color')), favourite: (data.get('favourite') as ThemeId) || null };
   input.value = profile.name;
   paintBall();
   saved.textContent = saveProfile(profile) ? 'Perfil guardado.' : 'Não foi possível guardar. O perfil dura até fechares o jogo.';
 }
 
+const readyFor = (id: ThemeId | null) => readiness(pool, id, mode, LEVEL_PLAN);
+
+function setup(focus = 'h1'): void {
+  match = null;
+  if (!readyFor(theme).ready) theme = null;
+  show(setupView({ mode, theme, favourite: profile.favourite, readiness: readyFor }, records), focus);
+}
+
+/** Perguntas possíveis nesta partida: um tema ou todos. */
+const matchPool = () => (theme ? pool.filter((q) => q.category === theme) : pool);
+
 function start(): void {
   try {
-    match = createMatch(pickQuestions(pool, mode, LEVEL_PLAN));
+    match = createMatch(pickQuestions(matchPool(), mode, LEVEL_PLAN));
     show(matchView(match));
     window.scrollTo(0, 0);
   } catch (error) {
@@ -88,7 +101,7 @@ function answer(option: number): void {
 function help(kind: Help): void {
   if (!match) return;
   try {
-    const after = applyHelp(match, kind, pool);
+    const after = applyHelp(match, kind, matchPool());
     if (after === match) return;
     match = after;
   } catch (error) {
@@ -123,7 +136,10 @@ app.addEventListener('click', (event) => {
   if (toTab) goHome(toTab as Tab);
   else if (option) answer(Number(option));
   else if (helpId) help(helpId as Help);
-  else if (action === 'start') start();
+  else if (action === 'setup') {
+    setup();
+    window.scrollTo(0, 0);
+  } else if (action === 'start') start();
   else if (action === 'next') next();
   else if (action === 'home') goHome();
   else if (action === 'quit') app.querySelector<HTMLDialogElement>('#quit')?.showModal();
@@ -132,9 +148,17 @@ app.addEventListener('click', (event) => {
 
 app.addEventListener('change', (event) => {
   const input = event.target as HTMLInputElement;
-  if (input.name !== 'mode' || !Object.hasOwn(DIFFICULTIES, input.value)) return;
-  mode = input.value as Difficulty;
-  app.querySelector('#best')!.textContent = bestText(records[mode]);
+  if (input.name === 'mode' && Object.hasOwn(DIFFICULTIES, input.value)) {
+    mode = input.value as Difficulty;
+    setup('[name=mode]:checked'); // Os temas abertos mudam com a dificuldade.
+  } else if (input.name === 'look') setLook(input.value);
+  else if (input.name === 'theme') theme = (input.value as ThemeId) || null;
+  else if (input.name === 'color') {
+    for (const disc of app.querySelectorAll<SVGElement>('#profile .disc')) disc.style.fill = COLORS[Number(input.value)]!.color;
+  } else if (input.name === 'icon') {
+    const art = app.querySelector('#preview .face')!;
+    art.innerHTML = art.querySelector('.disc')!.outerHTML + ICONS[Number(input.value)]!.art;
+  }
 });
 
 app.addEventListener('submit', (event) => {

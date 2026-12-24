@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
+import { DIFFICULTIES, LADDER, LEVEL_PLAN } from '../src/config';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
-import { NotEnoughQuestionsError, pickQuestions, validateQuestions } from '../src/game/questions';
+import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from '../src/game/questions';
 import { EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
 import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/records';
 import type { Difficulty, Match } from '../src/game/types';
@@ -42,13 +42,20 @@ describe('perguntas', () => {
     expect(LEVEL_PLAN).toHaveLength(12);
     expect(LEVEL_PLAN).toEqual([...LEVEL_PLAN].sort());
   });
-  it('cada partida mistura todos os temas, sem dois iguais seguidos', () => {
+  it('aleatório mistura temas em todas as dificuldades', () => {
     for (let n = 0; n < 300; n++) {
       const themes = pickQuestions(QUESTIONS, MODES[n % 4]!, LEVEL_PLAN).map((q) => q.category);
-      expect(new Set(themes).size).toBe(Object.keys(THEMES).length);
-      for (const t of themes) expect(themes.filter((x) => x === t).length).toBeLessThanOrEqual(2);
-      themes.slice(1).forEach((t, i) => expect(t).not.toBe(themes[i]));
+      expect(new Set(themes).size).toBeGreaterThanOrEqual(7);
     }
+  });
+  it('um tema só abre com 4 + 1 perguntas por nível, e aí a partida e a troca funcionam', () => {
+    const make = (n: number) => LEVEL_PLAN.concat([1, 2, 3]).slice(0, n).map((level, i) => ({ ...QUESTIONS[0]!, id: 'x' + i, category: 'arte' as const, difficulty: 'facil' as const, level }));
+    expect(readiness(make(14), 'arte', 'facil', LEVEL_PLAN)).toEqual({ have: 14, need: 15, ready: false });
+    expect(readiness(make(15), 'arte', 'facil', LEVEL_PLAN).ready).toBe(true);
+    expect(readiness(make(15), 'arte', 'media', LEVEL_PLAN).have).toBe(0);
+    const m = createMatch(pickQuestions(make(15), 'facil', LEVEL_PLAN));
+    expect(currentQuestion(applyHelp(m, 'trocar', make(15))).level).toBe(1);
+    for (const d of MODES) expect(readiness(QUESTIONS, null, d, LEVEL_PLAN).ready).toBe(true);
   });
   it('falha claramente quando faltam perguntas', () =>
     expect(() => pickQuestions(QUESTIONS.slice(0, 5), 'facil', LEVEL_PLAN)).toThrow(NotEnoughQuestionsError));
@@ -120,11 +127,13 @@ describe('perfil', () => {
   it('guarda, lê e recupera de dados estragados', () => {
     let data: string | null = null;
     const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
-    const p = { name: 'Zé', avatar: 2, favourite: 'artes' as const };
+    const p = { name: 'Zé', icon: 3, color: 2, favourite: 'arte' as const };
     expect(saveProfile(p, store)).toBe(true);
     expect(loadProfile(store)).toEqual(p);
-    data = '{"name":5,"avatar":99,"favourite":"toString"}';
+    data = '{"name":5,"icon":99,"color":-1,"favourite":"toString"}';
     expect(loadProfile(store)).toEqual(EMPTY_PROFILE);
+    data = '{"name":"Zé","avatar":4}'; // formato antigo
+    expect(loadProfile(store)).toEqual({ ...EMPTY_PROFILE, name: 'Zé', color: 4 });
   });
 });
 

@@ -1,7 +1,10 @@
 export type Difficulty = 'facil' | 'media' | 'dificil' | 'expert';
 /** Nível dentro da dificuldade: 1 é o mais acessível. */
 export type Level = 1 | 2 | 3;
-export type ThemeId = 'geral' | 'portugal' | 'historia' | 'ciencia' | 'artes' | 'desporto' | 'tecnologia';
+export type ThemeId =
+  | 'historia' | 'geografia' | 'ciencia' | 'natureza' | 'astronomia' | 'literatura' | 'arte' | 'musica'
+  | 'cinema' | 'desporto' | 'portugal' | 'cultura' | 'tecnologia' | 'invencoes' | 'mitologia' | 'lingua'
+  | 'comida' | 'corpo' | 'politica' | 'matematica' | 'celebridades' | 'misterios';
 
 export interface Question {
   id: string;
@@ -12,6 +15,8 @@ export interface Question {
   difficulty: Difficulty;
   level: Level;
   explanation?: string;
+  /** Origem: 'manual', 'ia' ou 'wikidata:<receita>:<item>'. */
+  source?: string;
 }
 
 export type Help = 'metade' | 'publico' | 'trocar';

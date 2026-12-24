@@ -1,5 +1,5 @@
-import { DIFFICULTIES, THEMES } from '../config';
-import type { Difficulty, Level, Question } from './types';
+import { DIFFICULTIES, THEMES } from '../config.ts';
+import type { Difficulty, Level, Question, ThemeId } from './types.ts';
 
 export class NotEnoughQuestionsError extends Error {}
 
@@ -25,6 +25,25 @@ export function validateQuestions(input: readonly Question[]): { valid: Question
     else valid.push(q);
   }
   return { valid, errors };
+}
+
+/** Perguntas precisas por nível para abrir um tema: as da partida e uma de reserva para «Trocar». */
+function needed(plan: readonly Level[]): Map<Level, number> {
+  const need = new Map<Level, number>();
+  for (const level of plan) need.set(level, (need.get(level) ?? 1) + 1);
+  return need;
+}
+
+/** Quantas das perguntas necessárias já existem. O tema abre quando have === need. */
+export function readiness(pool: readonly Question[], theme: ThemeId | null, difficulty: Difficulty, plan: readonly Level[]) {
+  const mine = pool.filter((q) => q.difficulty === difficulty && (!theme || q.category === theme));
+  let have = 0;
+  let need = 0;
+  for (const [level, n] of needed(plan)) {
+    have += Math.min(n, mine.filter((q) => q.level === level).length);
+    need += n;
+  }
+  return { have, need, ready: have === need };
 }
 
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {

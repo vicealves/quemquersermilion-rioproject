@@ -1,0 +1,17 @@
+:root { --deep: #0b5351; --bg: #e6f4f1; --ink: #0f2b2a; --soft: #48625f; --line: #bcd8d3; --card: #fff; --right: #d3f3e1; --green: #12734a; --red: #b3261e; --link: #0b5351; }
+:root[data-look='escuro'] { --bg: #071f1f; --ink: #eaf6f3; --soft: #a9cac4; --line: #2b5957; --card: #12383a; --right: #114532; --green: #6fe0a6; --red: #ffa79d; --link: #7fe3c4; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-look='claro']) { --bg: #071f1f; --ink: #eaf6f3; --soft: #a9cac4; --line: #2b5957; --card: #12383a; --right: #114532; --green: #6fe0a6; --red: #ffa79d; --link: #7fe3c4; color-scheme: dark; } }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 500 1rem/1.45 system-ui, sans-serif; }
+main { max-width: 60rem; margin: auto; padding: 1.5rem 1rem 4rem; display: grid; gap: 1rem; }
+.bar { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: .75rem 0; display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; border-bottom: 2px solid var(--line); }
+.bar label { display: grid; font-size: .85rem; color: var(--soft); } .bar button:first-of-type { margin-left: auto; }
+input, select, button { font: inherit; color: inherit; min-height: 2.75rem; padding: .4rem .8rem; border-radius: .7rem; border: 2px solid var(--line); background: var(--card); }
+button { cursor: pointer; font-weight: 600; } button.yes { background: var(--deep); border-color: var(--deep); color: #fff; } button.no { color: var(--red); border-color: var(--red); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+form { background: var(--card); border-radius: 1rem; padding: 1rem; display: grid; gap: .6rem; }
+form input { width: 100%; } .q { font-weight: 650; font-size: 1.1rem; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .5rem; } .opts input:first-child { border-color: var(--green); background: var(--right); }
+.foot { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; } .foot a, .foot span { margin-right: auto; color: var(--soft); }
+#msg { color: var(--red); } #msg:empty { display: none; }
+.back { justify-self: start; color: var(--link); font-weight: 600; padding: .5rem 0; }

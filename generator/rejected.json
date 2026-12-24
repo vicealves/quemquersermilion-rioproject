@@ -1,0 +1,6 @@
+[
+{"id":"wd-simbolo-Q743","question":"Qual é o símbolo químico do elemento tungsténio?","options":["W","Y","Sb","Rb"],"correctOptionIndex":0,"category":"ciencia","difficulty":"media","level":2,"source":"wikidata:simbolo:Q743"},
+{"id":"wd-filme-Q163038","question":"Quem realizou o filme «Psycho»?","options":["Alfred Hitchcock","Todd Phillips","David Lean","Sidney Lumet"],"correctOptionIndex":0,"category":"cinema","difficulty":"media","level":2,"source":"wikidata:filme:Q163038"},
+{"id":"wd-filme-Q189540","question":"Quem realizou o filme «Os Sete Samurais»?","options":["Akira Kurosawa","Luc Besson","Rob Marshall","David Fincher"],"correctOptionIndex":0,"category":"cinema","difficulty":"media","level":3,"source":"wikidata:filme:Q189540"},
+{"id":"wd-filme-Q11621","question":"Quem realizou o filme «E.T. O Extraterrestre»?","options":["Steven Spielberg","Fritz Lang","Martin Scorsese","Joseph L. Mankiewicz"],"correctOptionIndex":0,"category":"cinema","difficulty":"expert","level":1,"source":"wikidata:filme:Q11621"}
+]
