@@ -5,11 +5,13 @@ import { QUESTIONS } from './data/questions';
 import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFor, submitAnswer } from './game/match';
 import { applyHelp } from './game/helps';
 import { pickQuestions, readiness, validateQuestions } from './game/questions';
-import { COLORS, ICONS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
+import { ACCESSORIES, CHARACTERS, COLORS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
 import { addResult, loadRecords, saveRecords } from './game/records';
 import type { Difficulty, Help, Match, ThemeId } from './game/types';
+import { avatar } from './ui/avatars';
 import { setLook } from './ui/look';
-import { errorView, homeView, matchView, resultView, setupView, type Tab } from './ui/views';
+import { playCut } from './ui/cut';
+import { accessoryPicks, errorView, homeView, matchView, resultView, setupView, type Tab } from './ui/views';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const live = document.querySelector<HTMLDivElement>('#live')!;
@@ -30,10 +32,10 @@ function show(html: string, focus = 'h1'): void {
   app.querySelector<HTMLElement>(focus)?.focus({ preventScroll: !focus.startsWith('[') });
 }
 
-function goHome(next: Tab = 'jogar'): void {
+function goHome(next: Tab = 'jogar', { editing = !profile.name, notice = '' } = {}): void {
   match = null;
   tab = next;
-  show(homeView(tab, { records, profile }));
+  show(homeView(tab, { records, profile, editing, notice }));
   window.scrollTo(0, 0);
 }
 
@@ -42,14 +44,37 @@ function submitProfile(form: HTMLFormElement): void {
   const name = String(data.get('name') ?? '');
   const error = nameError(name);
   const input = form.querySelector<HTMLInputElement>('#name')!;
-  const saved = form.querySelector('#saved')!;
   form.querySelector('#name-error')!.textContent = error ?? '';
   input.setAttribute('aria-invalid', String(error !== null));
-  saved.textContent = '';
   if (error) return input.focus();
-  profile = { name: cleanName(name), icon: Number(data.get('icon')), color: Number(data.get('color')), favourite: (data.get('favourite') as ThemeId) || null };
-  input.value = profile.name;
-  saved.textContent = saveProfile(profile) ? 'Perfil guardado.' : 'Não foi possível guardar. O perfil dura até fechares o jogo.';
+  profile = { name: cleanName(name), ...lookIn(form), favourite: (data.get('favourite') as ThemeId) || null };
+  goHome('perfil', { notice: saveProfile(profile) ? 'Perfil guardado.' : 'Não foi possível guardar. O perfil dura até fechares o jogo.' });
+}
+
+/** O concorrente que está a ser desenhado no formulário. */
+function lookIn(form: HTMLFormElement) {
+  const data = new FormData(form);
+  return { icon: Number(data.get('icon')), color: Number(data.get('color')), extra: Number(data.get('extra')) };
+}
+
+function refreshLook(form: HTMLFormElement): void {
+  const look = lookIn(form);
+  form.style.setProperty('--c', COLORS[look.color]!.color);
+  form.querySelector('#preview')!.innerHTML = avatar(look, 'ok', 'wave enter');
+}
+
+/** Os acessórios mostram-se na personagem escolhida. */
+function refreshExtras(form: HTMLFormElement): void {
+  const box = form.querySelector('#extras')!;
+  box.innerHTML = box.querySelector('legend')!.outerHTML + accessoryPicks(lookIn(form));
+}
+
+function randomLook(form: HTMLFormElement): void {
+  for (const [name, list] of Object.entries({ icon: CHARACTERS, color: COLORS, extra: ACCESSORIES })) {
+    form.querySelector<HTMLInputElement>(`[name=${name}][value="${Math.floor(Math.random() * list.length)}"]`)!.checked = true;
+  }
+  refreshLook(form);
+  refreshExtras(form);
 }
 
 const readyFor = (id: ThemeId | null) => readiness(pool, id, mode, LEVEL_PLAN);
@@ -66,7 +91,7 @@ const matchPool = () => (theme ? pool.filter((q) => q.category === theme) : pool
 function start(): void {
   try {
     match = createMatch(pickQuestions(matchPool(), mode, LEVEL_PLAN));
-    show(matchView(match, profile));
+    show(matchView(match));
     window.scrollTo(0, 0);
   } catch (error) {
     console.error(error);
@@ -80,13 +105,13 @@ function answer(option: number): void {
   const submitted = submitAnswer(match, option);
   if (submitted === match) return;
   match = submitted;
-  show(matchView(match, profile));
+  show(matchView(match));
   setTimeout(() => {
     if (match !== submitted) return; // O jogador saiu entretanto.
     const quitOpen = app.querySelector<HTMLDialogElement>('#quit')?.open;
     match = revealAnswer(submitted);
-    show(matchView(match, profile), '.feedback .btn');
-    // Em ecrãs baixos: primeiro a reação no palco, depois todas as respostas.
+    show(matchView(match), '.feedback .btn');
+    // Em ecrãs baixos: primeiro a reação da mascote, depois todas as respostas.
     const revealed = match;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => {
@@ -109,7 +134,9 @@ function help(kind: Help): void {
     live.textContent = 'Esta ajuda não está disponível.';
     return;
   }
-  show(matchView(match, profile, kind !== 'trocar'));
+  const before = [...app.querySelectorAll<HTMLElement>('.option')];
+  show(matchView(match, kind !== 'trocar'));
+  if (kind === 'metade') playCut(before, app.querySelector<HTMLElement>('.options')!);
   live.textContent = { metade: 'Duas respostas erradas eliminadas.', publico: 'O público votou.', trocar: 'Pergunta trocada.' }[kind];
 }
 
@@ -125,7 +152,7 @@ function next(): void {
     records = { ...records, [mode]: addResult(records[mode], { score, correct: match.correctCount, won: match.phase === 'won' }) };
     if (!saveRecords(records)) console.warn('Não foi possível guardar o recorde.');
     show(resultView(match, profile, isRecord));
-  } else show(matchView(match, profile));
+  } else show(matchView(match));
   window.scrollTo(0, 0);
 }
 
@@ -139,7 +166,9 @@ app.addEventListener('click', (event) => {
   else if (action === 'setup') {
     setup();
     window.scrollTo(0, 0);
-  } else if (action === 'start') start();
+  } else if (action === 'edit') goHome('perfil', { editing: true });
+  else if (action === 'random') randomLook(button.closest('form')!);
+  else if (action === 'start') start();
   else if (action === 'next') next();
   else if (action === 'home') goHome();
   else if (action === 'quit') app.querySelector<HTMLDialogElement>('#quit')?.showModal();
@@ -153,12 +182,15 @@ app.addEventListener('change', (event) => {
     setup('[name=mode]:checked'); // Os temas abertos mudam com a dificuldade.
   } else if (input.name === 'look') setLook(input.value);
   else if (input.name === 'theme') theme = (input.value as ThemeId) || null;
-  else if (input.name === 'color') {
-    for (const disc of app.querySelectorAll<SVGElement>('#profile .disc')) disc.style.fill = COLORS[Number(input.value)]!.color;
-  } else if (input.name === 'icon') {
-    const art = app.querySelector('#preview .face')!;
-    art.innerHTML = art.querySelector('.disc')!.outerHTML + ICONS[Number(input.value)]!.art;
+  else if (input.name === 'color' || input.name === 'icon' || input.name === 'extra') {
+    refreshLook(input.form!);
+    if (input.name === 'icon') refreshExtras(input.form!);
   }
+});
+
+app.addEventListener('input', (event) => {
+  const input = event.target as HTMLInputElement;
+  if (input.id === 'name') app.querySelector('#plate')!.textContent = cleanName(input.value) || 'O teu nome';
 });
 
 app.addEventListener('submit', (event) => {

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES, LADDER, LEVEL_PLAN } from '../src/config';
+import { DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
 import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from '../src/game/questions';
 import { EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
 import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/records';
-import type { Difficulty, Match } from '../src/game/types';
+import type { Difficulty, Match, ThemeId } from '../src/game/types';
+import { mascot } from '../src/ui/mascots';
 
 const MODES = Object.keys(DIFFICULTIES) as Difficulty[];
 const fresh = (mode: Difficulty = 'facil') => createMatch(pickQuestions(QUESTIONS, mode, LEVEL_PLAN));
@@ -127,7 +128,7 @@ describe('perfil', () => {
   it('guarda, lê e recupera de dados estragados', () => {
     let data: string | null = null;
     const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
-    const p = { name: 'Zé', icon: 3, color: 2, favourite: 'arte' as const };
+    const p = { name: 'Zé', icon: 3, color: 2, extra: 5, favourite: 'arte' as const };
     expect(saveProfile(p, store)).toBe(true);
     expect(loadProfile(store)).toEqual(p);
     data = '{"name":5,"icon":99,"color":-1,"favourite":"toString"}';
@@ -148,5 +149,16 @@ describe('recordes', () => {
   it('guarda o melhor', () => {
     const r = addResult(addResult(EMPTY_RECORDS, { score: 500, correct: 3, won: false }), { score: 100, correct: 1, won: false });
     expect(r).toEqual({ bestScore: 500, bestCorrect: 3, played: 2, won: 0 });
+  });
+});
+
+describe('mascotes', () => {
+  it('cada tema tem a sua, desenhada em todos os estados', () => {
+    const ids = Object.keys(THEMES) as ThemeId[];
+    for (const mood of ['ok', 'nervous', 'happy', 'sad'] as const) {
+      const art = ids.map((id) => mascot(id, mood));
+      expect(new Set(art).size).toBe(ids.length);
+      expect(art.filter((a) => !a.startsWith('<svg') || /undefined|NaN/.test(a))).toEqual([]);
+    }
   });
 });

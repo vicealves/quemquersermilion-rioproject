@@ -8,7 +8,7 @@ export const LADDER: readonly number[] = [
   100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 1_000_000,
 ];
 
-export const TAGLINE = `${LADDER.length} perguntas. Uma escada. Chega ao milhão de pontos.`;
+export const TAGLINE = `${LADDER.length} perguntas. Acende as luzes todas. Chega ao milhão de pontos.`;
 
 /** Nível de cada pergunta, dentro da dificuldade escolhida. Tem de ter o mesmo tamanho que LADDER. */
 export const LEVEL_PLAN: readonly Level[] = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3];
