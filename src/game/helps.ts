@@ -3,7 +3,7 @@ import { pickQuestions, shuffle } from './questions';
 import type { Difficulty, Help, Match, Question } from './types';
 
 /** Probabilidade base de o público simulado saber a resposta. */
-const CROWD_KNOWS: Record<Difficulty, number> = { facil: 0.7, media: 0.45, dificil: 0.25 };
+const CROWD_KNOWS: Record<Difficulty, number> = { facil: 0.7, media: 0.5, dificil: 0.35, expert: 0.2 };
 
 export function canUse(match: Match, help: Help): boolean {
   return match.phase === 'question' && !match.usedHelps.includes(help);
@@ -18,7 +18,9 @@ export function applyHelp(
   if (help === 'metade') return { ...used, hidden: twoWrong(match, random) };
   if (help === 'publico') return { ...used, poll: crowdPoll(match, random) };
   const taken = new Set(match.questions.map((q) => q.id));
-  const [fresh] = pickQuestions(pool.filter((q) => !taken.has(q.id)), [currentQuestion(match).difficulty], random);
+  const { difficulty, level } = currentQuestion(match);
+  const others = match.questions.filter((_, i) => i !== match.index);
+  const [fresh] = pickQuestions(pool.filter((q) => !taken.has(q.id)), difficulty, [level], random, others);
   return { ...used, questions: match.questions.with(match.index, fresh!), hidden: [], poll: null };
 }
 

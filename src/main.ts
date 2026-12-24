@@ -1,13 +1,14 @@
 import '@fontsource-variable/fredoka';
 import './ui/styles.css';
-import { APP_NAME, DIFFICULTY_PLAN, LADDER, REVEAL_DELAY_MS } from './config';
+import { APP_NAME, DIFFICULTIES, LADDER, LEVEL_PLAN, REVEAL_DELAY_MS } from './config';
 import { QUESTIONS } from './data/questions';
 import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFor, submitAnswer } from './game/match';
 import { applyHelp } from './game/helps';
 import { pickQuestions, validateQuestions } from './game/questions';
+import { AVATARS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
 import { addResult, loadRecords, saveRecords } from './game/records';
-import type { Help, Match } from './game/types';
-import { errorView, homeView, matchView, resultView, type Tab } from './ui/views';
+import type { Difficulty, Help, Match, ThemeId } from './game/types';
+import { bestText, errorView, homeView, matchView, resultView, type Tab } from './ui/views';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const live = document.querySelector<HTMLDivElement>('#live')!;
@@ -17,8 +18,10 @@ const { valid: pool, errors } = validateQuestions(QUESTIONS);
 if (errors.length) console.error('Perguntas inválidas ignoradas:\n' + errors.join('\n'));
 
 let tab: Tab = 'jogar';
+let mode: Difficulty = 'facil';
 let match: Match | null = null;
 let records = loadRecords();
+let profile = loadProfile();
 
 function show(html: string, focus = 'h1'): void {
   app.innerHTML = html;
@@ -28,13 +31,34 @@ function show(html: string, focus = 'h1'): void {
 function goHome(next: Tab = 'jogar'): void {
   match = null;
   tab = next;
-  show(homeView(tab, records));
+  show(homeView(tab, { records, profile, mode }));
   window.scrollTo(0, 0);
+}
+
+/** A bola da escada tem a cor da personagem. */
+function paintBall(): void {
+  document.documentElement.style.setProperty('--ball', AVATARS[profile.avatar]!.color);
+}
+
+function submitProfile(form: HTMLFormElement): void {
+  const data = new FormData(form);
+  const name = String(data.get('name') ?? '');
+  const error = nameError(name);
+  const input = form.querySelector<HTMLInputElement>('#name')!;
+  const saved = form.querySelector('#saved')!;
+  form.querySelector('#name-error')!.textContent = error ?? '';
+  input.setAttribute('aria-invalid', String(error !== null));
+  saved.textContent = '';
+  if (error) return input.focus();
+  profile = { name: cleanName(name), avatar: Number(data.get('avatar')), favourite: (data.get('favourite') as ThemeId) || null };
+  input.value = profile.name;
+  paintBall();
+  saved.textContent = saveProfile(profile) ? 'Perfil guardado.' : 'Não foi possível guardar. O perfil dura até fechares o jogo.';
 }
 
 function start(): void {
   try {
-    match = createMatch(pickQuestions(pool, DIFFICULTY_PLAN));
+    match = createMatch(pickQuestions(pool, mode, LEVEL_PLAN));
     show(matchView(match));
     window.scrollTo(0, 0);
   } catch (error) {
@@ -84,8 +108,8 @@ function next(): void {
   live.textContent = '';
   if (match.phase === 'won' || match.phase === 'lost') {
     const score = scoreFor(match.correctCount, LADDER);
-    const isRecord = score > records.bestScore;
-    records = addResult(records, { score, correct: match.correctCount, won: match.phase === 'won' });
+    const isRecord = score > records[mode].bestScore;
+    records = { ...records, [mode]: addResult(records[mode], { score, correct: match.correctCount, won: match.phase === 'won' }) };
     if (!saveRecords(records)) console.warn('Não foi possível guardar o recorde.');
     show(resultView(match, isRecord));
   } else show(matchView(match));
@@ -106,4 +130,17 @@ app.addEventListener('click', (event) => {
   else if (action === 'stay') app.querySelector<HTMLDialogElement>('#quit')?.close();
 });
 
+app.addEventListener('change', (event) => {
+  const input = event.target as HTMLInputElement;
+  if (input.name !== 'mode' || !Object.hasOwn(DIFFICULTIES, input.value)) return;
+  mode = input.value as Difficulty;
+  app.querySelector('#best')!.textContent = bestText(records[mode]);
+});
+
+app.addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitProfile(event.target as HTMLFormElement);
+});
+
+paintBall();
 goHome();

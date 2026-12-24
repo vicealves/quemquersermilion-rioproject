@@ -1,3 +1,6 @@
+import { DIFFICULTIES } from '../config';
+import type { Difficulty } from './types';
+
 export interface Records {
   bestScore: number;
   bestCorrect: number;
@@ -5,28 +8,34 @@ export interface Records {
   won: number;
 }
 
+export type AllRecords = Record<Difficulty, Records>;
+
 export const EMPTY_RECORDS: Records = { bestScore: 0, bestCorrect: 0, played: 0, won: 0 };
-const KEY = 'quiz.records.v1';
+const KEY = 'quiz.records.v2';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const browserStore = (): Store => window.localStorage;
 
-/** Se não houver recorde, ou se a leitura falhar, começa do zero. */
-export function loadRecords(getStore: () => Store = browserStore): Records {
-  try {
-    const raw: unknown = JSON.parse(getStore().getItem(KEY) ?? 'null');
-    if (!raw || typeof raw !== 'object') return EMPTY_RECORDS;
-    const read = (k: keyof Records) => {
-      const v = (raw as Record<string, unknown>)[k];
-      return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
-    };
-    return { bestScore: read('bestScore'), bestCorrect: read('bestCorrect'), played: read('played'), won: read('won') };
-  } catch {
-    return EMPTY_RECORDS;
-  }
+function clean(raw: unknown): Records {
+  const read = (k: keyof Records) => {
+    const v = (raw as Record<string, unknown> | null | undefined)?.[k];
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+  };
+  return { bestScore: read('bestScore'), bestCorrect: read('bestCorrect'), played: read('played'), won: read('won') };
 }
 
-export function saveRecords(records: Records, getStore: () => Store = browserStore): boolean {
+/** Um recorde por dificuldade. Se a leitura falhar, começa do zero. */
+export function loadRecords(getStore: () => Store = browserStore): AllRecords {
+  let raw: Record<string, unknown> | null = null;
+  try {
+    raw = JSON.parse(getStore().getItem(KEY) ?? 'null');
+  } catch {
+    // Sem recorde legível: o jogo continua.
+  }
+  return Object.fromEntries(Object.keys(DIFFICULTIES).map((d) => [d, clean(raw?.[d])])) as AllRecords;
+}
+
+export function saveRecords(records: AllRecords, getStore: () => Store = browserStore): boolean {
   try {
     getStore().setItem(KEY, JSON.stringify(records));
     return true;

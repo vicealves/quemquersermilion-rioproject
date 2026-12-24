@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTY_PLAN, LADDER } from '../src/config';
+import { DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
 import { NotEnoughQuestionsError, pickQuestions, validateQuestions } from '../src/game/questions';
+import { EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
 import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/records';
-import type { Match } from '../src/game/types';
+import type { Difficulty, Match } from '../src/game/types';
 
-const fresh = () => createMatch(pickQuestions(QUESTIONS, DIFFICULTY_PLAN));
+const MODES = Object.keys(DIFFICULTIES) as Difficulty[];
+const fresh = (mode: Difficulty = 'facil') => createMatch(pickQuestions(QUESTIONS, mode, LEVEL_PLAN));
 const play = (m: Match, right: boolean) => {
   const c = currentQuestion(m).correctOptionIndex;
   return advance(revealAnswer(submitAnswer(m, right ? c : (c + 1) % 4)));
@@ -23,23 +25,39 @@ describe('perguntas', () => {
   });
   it('não repete, segue a dificuldade e mantém a resposta certa ao baralhar', () => {
     for (let n = 0; n < 200; n++) {
-      const picked = pickQuestions(QUESTIONS, DIFFICULTY_PLAN);
+      const mode = MODES[n % 4]!;
+      const picked = pickQuestions(QUESTIONS, mode, LEVEL_PLAN);
       expect(new Set(picked.map((q) => q.id)).size).toBe(LADDER.length);
-      expect(picked.map((q) => q.difficulty)).toEqual(DIFFICULTY_PLAN);
+      expect(picked.every((q) => q.difficulty === mode)).toBe(true);
+      expect(picked.map((q) => q.level)).toEqual(LEVEL_PLAN);
       for (const q of picked) {
         const o = QUESTIONS.find((x) => x.id === q.id)!;
         expect(q.options[q.correctOptionIndex]).toBe(o.options[o.correctOptionIndex]);
       }
     }
   });
+  it('há 12 patamares e o nível nunca desce', () => {
+    expect(MODES).toHaveLength(4);
+    expect(LADDER).toHaveLength(12);
+    expect(LEVEL_PLAN).toHaveLength(12);
+    expect(LEVEL_PLAN).toEqual([...LEVEL_PLAN].sort());
+  });
+  it('cada partida mistura todos os temas, sem dois iguais seguidos', () => {
+    for (let n = 0; n < 300; n++) {
+      const themes = pickQuestions(QUESTIONS, MODES[n % 4]!, LEVEL_PLAN).map((q) => q.category);
+      expect(new Set(themes).size).toBe(Object.keys(THEMES).length);
+      for (const t of themes) expect(themes.filter((x) => x === t).length).toBeLessThanOrEqual(2);
+      themes.slice(1).forEach((t, i) => expect(t).not.toBe(themes[i]));
+    }
+  });
   it('falha claramente quando faltam perguntas', () =>
-    expect(() => pickQuestions(QUESTIONS.slice(0, 5), DIFFICULTY_PLAN)).toThrow(NotEnoughQuestionsError));
+    expect(() => pickQuestions(QUESTIONS.slice(0, 5), 'facil', LEVEL_PLAN)).toThrow(NotEnoughQuestionsError));
 });
 
 describe('partida', () => {
-  it('dez certas chegam ao topo', () => {
+  it('doze certas chegam ao topo', () => {
     let m = fresh();
-    for (let i = 0; i < 10; i++) m = play(m, true);
+    for (let i = 0; i < LADDER.length; i++) m = play(m, true);
     expect(m.phase).toBe('won');
     expect(scoreFor(m.correctCount, LADDER)).toBe(1_000_000);
   });
@@ -72,11 +90,12 @@ describe('ajudas', () => {
       for (const i of m.hidden) expect(m.poll![i]).toBe(0);
     }
   });
-  it('trocar dá pergunta nova, da mesma dificuldade, com 4 opções', () => {
-    const m = applyHelp(fresh(), 'metade', QUESTIONS);
+  it('trocar dá pergunta nova, da mesma dificuldade e nível, com 4 opções', () => {
+    const m = applyHelp(fresh('expert'), 'metade', QUESTIONS);
     const s = applyHelp(m, 'trocar', QUESTIONS);
     expect(m.questions.map((q) => q.id)).not.toContain(currentQuestion(s).id);
-    expect(currentQuestion(s).difficulty).toBe(currentQuestion(m).difficulty);
+    expect(currentQuestion(s).difficulty).toBe('expert');
+    expect(currentQuestion(s).level).toBe(currentQuestion(m).level);
     expect(currentQuestion(s).options).toHaveLength(4);
     expect(s.hidden).toEqual([]);
   });
@@ -92,12 +111,30 @@ describe('ajudas', () => {
   });
 });
 
+describe('perfil', () => {
+  it('valida o nome', () => {
+    expect(nameError('   ')).not.toBeNull();
+    expect(nameError('a'.repeat(21))).not.toBeNull();
+    expect(nameError(' Zé ')).toBeNull();
+  });
+  it('guarda, lê e recupera de dados estragados', () => {
+    let data: string | null = null;
+    const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
+    const p = { name: 'Zé', avatar: 2, favourite: 'artes' as const };
+    expect(saveProfile(p, store)).toBe(true);
+    expect(loadProfile(store)).toEqual(p);
+    data = '{"name":5,"avatar":99,"favourite":"toString"}';
+    expect(loadProfile(store)).toEqual(EMPTY_PROFILE);
+  });
+});
+
 describe('recordes', () => {
   it('sobrevive a armazenamento bloqueado ou estragado', () => {
     const blocked = () => { throw new Error('bloqueado'); };
-    expect(loadRecords(blocked)).toEqual(EMPTY_RECORDS);
-    expect(saveRecords(EMPTY_RECORDS, blocked)).toBe(false);
-    expect(loadRecords(() => ({ getItem: () => '{mau', setItem() {} }))).toEqual(EMPTY_RECORDS);
+    const empty = Object.fromEntries(MODES.map((d) => [d, EMPTY_RECORDS]));
+    expect(loadRecords(blocked)).toEqual(empty);
+    expect(saveRecords(loadRecords(blocked), blocked)).toBe(false);
+    expect(loadRecords(() => ({ getItem: () => '{mau', setItem() {} }))).toEqual(empty);
   });
   it('guarda o melhor', () => {
     const r = addResult(addResult(EMPTY_RECORDS, { score: 500, correct: 3, won: false }), { score: 100, correct: 1, won: false });

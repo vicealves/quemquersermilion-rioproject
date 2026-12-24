@@ -1,12 +1,16 @@
-export type Difficulty = 'facil' | 'media' | 'dificil';
+export type Difficulty = 'facil' | 'media' | 'dificil' | 'expert';
+/** Nível dentro da dificuldade: 1 é o mais acessível. */
+export type Level = 1 | 2 | 3;
+export type ThemeId = 'geral' | 'portugal' | 'historia' | 'ciencia' | 'artes' | 'desporto' | 'tecnologia';
 
 export interface Question {
   id: string;
   question: string;
   options: readonly string[];
   correctOptionIndex: number;
-  category: string;
+  category: ThemeId;
   difficulty: Difficulty;
+  level: Level;
   explanation?: string;
 }
 
