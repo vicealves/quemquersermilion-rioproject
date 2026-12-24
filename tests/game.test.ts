@@ -58,6 +58,15 @@ describe('perguntas', () => {
     expect(currentQuestion(applyHelp(m, 'trocar', make(15))).level).toBe(1);
     for (const d of MODES) expect(readiness(QUESTIONS, null, d, LEVEL_PLAN).ready).toBe(true);
   });
+  it('todos os temas abrem em todas as dificuldades, com partida completa e troca', () => {
+    for (const theme of Object.keys(THEMES) as ThemeId[]) for (const d of MODES) {
+      const pool = QUESTIONS.filter((q) => q.category === theme);
+      expect(readiness(QUESTIONS, theme, d, LEVEL_PLAN).ready, `${theme} ${d}`).toBe(true);
+      const m = createMatch(pickQuestions(pool, d, LEVEL_PLAN));
+      expect(m.questions).toHaveLength(LEVEL_PLAN.length);
+      expect(applyHelp(m, 'trocar', pool).questions[0]!.id).not.toBe(m.questions[0]!.id);
+    }
+  });
   it('falha claramente quando faltam perguntas', () =>
     expect(() => pickQuestions(QUESTIONS.slice(0, 5), 'facil', LEVEL_PLAN)).toThrow(NotEnoughQuestionsError));
 });
