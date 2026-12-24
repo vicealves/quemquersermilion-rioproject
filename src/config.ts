@@ -46,5 +46,8 @@ export const THEMES: Record<ThemeId, { label: string; icon: string }> = {
 /** Partida que mistura todos os temas. */
 export const RANDOM_THEME = { label: 'Completamente Aleatório', icon: '🎲' };
 
+/** Sorteia um só tema para a partida. */
+export const WHEEL_THEME = { label: 'Roda dos temas', icon: '🎡' };
+
 /** Pausa de suspense entre responder e revelar. */
 export const REVEAL_DELAY_MS = 900;

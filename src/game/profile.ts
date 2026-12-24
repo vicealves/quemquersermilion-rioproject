@@ -8,12 +8,16 @@ export interface Profile {
   color: number;
   /** Acessório. */
   extra: number;
+  /** Cenário atrás do concorrente, no perfil. */
+  scene: number;
   favourite: ThemeId | null;
 }
 
-/** Os desenhos estão em src/ui/avatars.ts, pela mesma ordem. */
+/** Os desenhos estão em src/ui/avatars.ts, pela mesma ordem. O perfil guarda a posição: juntar só no fim. */
 export const CHARACTERS: readonly string[] = ['Bolha', 'Gato', 'Coelho', 'Urso', 'Pinguim', 'Robô', 'Fantasma', 'Marciano', 'Dinossauro', 'Raposa', 'Estrela', 'Cato'];
-export const ACCESSORIES: readonly string[] = ['Nenhum', 'Óculos de sol', 'Óculos redondos', 'Boné', 'Chapéu de festa', 'Ausculta\u00addores', 'Laço', 'Cartola'];
+export const ACCESSORIES: readonly string[] = ['Nenhum', 'Óculos de sol', 'Óculos redondos', 'Boné', 'Chapéu de festa', 'Ausculta\u00addores', 'Laço', 'Cartola', 'Barrete de cozinheiro', 'Antenas', 'Máscara de herói', 'Monóculo', 'Chapéu de detetive', 'Coroa de louros'];
+/** Desenhos em src/ui/scenes.ts. */
+export const SCENES: readonly string[] = ['Estúdio', 'Néon', 'Praia', 'Noite estrelada', 'Confetes'];
 
 export const COLORS: readonly { label: string; color: string }[] = [
   { label: 'Coral', color: '#ff7a45' },
@@ -28,7 +32,7 @@ export const COLORS: readonly { label: string; color: string }[] = [
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 20;
-export const EMPTY_PROFILE: Profile = { name: '', icon: 0, color: 0, extra: 0, favourite: null };
+export const EMPTY_PROFILE: Profile = { name: '', icon: 0, color: 0, extra: 0, scene: 0, favourite: null };
 const KEY = 'quiz.profile.v1';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -56,6 +60,7 @@ export function loadProfile(getStore: () => Store = browserStore): Profile {
       icon: typeof raw.icon === 'number' && CHARACTERS[raw.icon] ? raw.icon : 0,
       color: typeof color === 'number' && COLORS[color] ? color : 0,
       extra: typeof raw.extra === 'number' && ACCESSORIES[raw.extra] ? raw.extra : 0,
+      scene: typeof raw.scene === 'number' && SCENES[raw.scene] ? raw.scene : 0,
       favourite: typeof raw.favourite === 'string' && Object.hasOwn(THEMES, raw.favourite) ? (raw.favourite as ThemeId) : null,
     };
   } catch {

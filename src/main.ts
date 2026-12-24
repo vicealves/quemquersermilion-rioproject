@@ -1,17 +1,24 @@
 import '@fontsource-variable/fredoka';
 import './ui/styles.css';
-import { APP_NAME, DIFFICULTIES, LADDER, LEVEL_PLAN, REVEAL_DELAY_MS } from './config';
+import { APP_NAME, DIFFICULTIES, LADDER, LEVEL_PLAN, REVEAL_DELAY_MS, THEMES } from './config';
 import { QUESTIONS } from './data/questions';
 import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFor, submitAnswer } from './game/match';
+import { drawTheme } from './game/draw';
 import { applyHelp } from './game/helps';
 import { pickQuestions, readiness, validateQuestions } from './game/questions';
-import { ACCESSORIES, CHARACTERS, COLORS, cleanName, loadProfile, nameError, saveProfile } from './game/profile';
+import { ACCESSORIES, CHARACTERS, COLORS, cleanName, loadProfile, nameError, saveProfile, SCENES } from './game/profile';
+import { addMatch, fromRecords, levelOf, loadProgress, lockOf, saveProgress, type Part } from './game/progress';
 import { addResult, loadRecords, saveRecords } from './game/records';
 import type { Difficulty, Help, Match, ThemeId } from './game/types';
 import { avatar } from './ui/avatars';
 import { setLook } from './ui/look';
 import { playCut } from './ui/cut';
-import { accessoryPicks, errorView, homeView, matchView, resultView, setupView, type Tab } from './ui/views';
+import { accessoryPicks } from './ui/profile-view';
+import { scene } from './ui/scenes';
+import { soundButton } from './ui/parts';
+import { changeSound, playEffect, setMusic, setSound, soundSettings, startSound, toggleMute, vibrate, type SongName } from './ui/sound';
+import { drawnText, MAX_SPINS, spinButtons, spinTo, wheelView, type WheelState } from './ui/wheel';
+import { errorView, homeView, matchView, resultView, setupView, type Choice, type Tab } from './ui/views';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const live = document.querySelector<HTMLDivElement>('#live')!;
@@ -22,10 +29,15 @@ if (errors.length) console.error('Perguntas inválidas ignoradas:\n' + errors.jo
 
 let tab: Tab = 'jogar';
 let mode: Difficulty = 'facil';
+let choice: Choice = null;
+/** O tema da partida: o escolhido ou o que saiu na roda. null: todos. */
 let theme: ThemeId | null = null;
+let wheel: WheelState | null = null;
 let match: Match | null = null;
 let records = loadRecords();
 let profile = loadProfile();
+let progress = loadProgress() ?? fromRecords(records, profile);
+saveProgress(progress); // Fica já guardado: as peças vestidas antes de haver prémios só se oferecem uma vez.
 
 function show(html: string, focus = 'h1'): void {
   app.innerHTML = html;
@@ -34,8 +46,10 @@ function show(html: string, focus = 'h1'): void {
 
 function goHome(next: Tab = 'jogar', { editing = !profile.name, notice = '' } = {}): void {
   match = null;
+  wheel = null;
   tab = next;
-  show(homeView(tab, { records, profile, editing, notice }));
+  show(homeView(tab, { records, profile, progress, editing, notice }));
+  setMusic('menu');
   window.scrollTo(0, 0);
 }
 
@@ -54,24 +68,26 @@ function submitProfile(form: HTMLFormElement): void {
 /** O concorrente que está a ser desenhado no formulário. */
 function lookIn(form: HTMLFormElement) {
   const data = new FormData(form);
-  return { icon: Number(data.get('icon')), color: Number(data.get('color')), extra: Number(data.get('extra')) };
+  return { icon: Number(data.get('icon')), color: Number(data.get('color')), extra: Number(data.get('extra')), scene: Number(data.get('scene')) };
 }
 
 function refreshLook(form: HTMLFormElement): void {
   const look = lookIn(form);
   form.style.setProperty('--c', COLORS[look.color]!.color);
   form.querySelector('#preview')!.innerHTML = avatar(look, 'ok', 'wave enter');
+  form.querySelector('#scene')!.innerHTML = scene(look.scene);
 }
 
 /** Os acessórios mostram-se na personagem escolhida. */
 function refreshExtras(form: HTMLFormElement): void {
   const box = form.querySelector('#extras')!;
-  box.innerHTML = box.querySelector('legend')!.outerHTML + accessoryPicks(lookIn(form));
+  box.innerHTML = box.querySelector('legend')!.outerHTML + accessoryPicks(lookIn(form), progress);
 }
 
 function randomLook(form: HTMLFormElement): void {
-  for (const [name, list] of Object.entries({ icon: CHARACTERS, color: COLORS, extra: ACCESSORIES })) {
-    form.querySelector<HTMLInputElement>(`[name=${name}][value="${Math.floor(Math.random() * list.length)}"]`)!.checked = true;
+  for (const [name, list] of Object.entries({ icon: CHARACTERS, color: COLORS, extra: ACCESSORIES, scene: SCENES })) {
+    const open = [...list.keys()].filter((i) => name === 'color' || !lockOf(progress, name as Part, i));
+    form.querySelector<HTMLInputElement>(`[name=${name}][value="${open[Math.floor(Math.random() * open.length)]}"]`)!.checked = true;
   }
   refreshLook(form);
   refreshExtras(form);
@@ -81,17 +97,67 @@ const readyFor = (id: ThemeId | null) => readiness(pool, id, mode, LEVEL_PLAN);
 
 function setup(focus = 'h1'): void {
   match = null;
-  if (!readyFor(theme).ready) theme = null;
-  show(setupView({ mode, theme, favourite: profile.favourite, readiness: readyFor }, records), focus);
+  wheel = null;
+  if (choice && choice !== 'roda' && !readyFor(choice).ready) choice = null;
+  setMusic('menu');
+  show(setupView({ mode, choice, favourite: profile.favourite, readiness: readyFor }, records), focus);
 }
 
 /** Perguntas possíveis nesta partida: um tema ou todos. */
 const matchPool = () => (theme ? pool.filter((q) => q.category === theme) : pool);
 
+/** Começa a partida, ou leva primeiro ao tambor. */
 function start(): void {
+  if (choice === 'roda') return openWheel();
+  theme = choice;
+  play();
+}
+
+function openWheel(): void {
+  const themes = (Object.keys(THEMES) as ThemeId[]).filter((id) => readyFor(id).ready);
+  if (!themes.length) return play();
+  match = null;
+  wheel = { mode, themes, front: theme && themes.includes(theme) ? theme : drawTheme(themes), spins: 0 };
+  setMusic('menu');
+  show(wheelView(wheel));
+  window.scrollTo(0, 0);
+}
+
+async function spin(): Promise<void> {
+  if (!wheel || wheel.spins >= MAX_SPINS) return;
+  const root = app.querySelector<HTMLElement>('.wheel')!;
+  if (root.classList.contains('busy')) return;
+  root.classList.add('busy');
+  const { front, themes, spins } = wheel;
+  const drawn = drawTheme(themes, [theme, front]); // Decidido já: a animação só o mostra.
+  const now: WheelState = { ...wheel, front: drawn, spins: spins + 1 };
+  wheel = now;
+  root.querySelector('.drawn')!.innerHTML = '<p>A girar…</p>';
+  root.querySelector('.spin-buttons')!.innerHTML = '<button class="btn" disabled>Girar</button>';
+  setMusic(null);
+  vibrate(15);
+  await spinTo(root, themes, front, drawn, () => playEffect('tick'));
+  if (wheel !== now) return; // O jogador saiu entretanto.
+  root.classList.remove('busy');
+  playEffect('land');
+  vibrate(40);
+  setMusic('menu', 1400);
+  root.querySelector('.drawn')!.innerHTML = drawnText(drawn, mode);
+  root.querySelector('.spin-buttons')!.innerHTML = spinButtons(now.spins);
+  root.querySelector<HTMLElement>('.spin-buttons .btn')!.focus({ preventScroll: true });
+  live.textContent = `Saiu o tema ${THEMES[drawn].label}.`;
+}
+
+/** A música aperta de quatro em quatro perguntas. */
+const suspense = (index: number): SongName => (['calma', 'atenta', 'tensa'] as const)[Math.min(2, Math.floor(index / 4))]!;
+
+function play(): void {
+  wheel = null;
+  live.textContent = '';
   try {
     match = createMatch(pickQuestions(matchPool(), mode, LEVEL_PLAN));
     show(matchView(match));
+    setMusic(suspense(0));
     window.scrollTo(0, 0);
   } catch (error) {
     console.error(error);
@@ -106,11 +172,17 @@ function answer(option: number): void {
   if (submitted === match) return;
   match = submitted;
   show(matchView(match));
+  setMusic(null);
+  playEffect('lock');
+  vibrate(20);
   setTimeout(() => {
     if (match !== submitted) return; // O jogador saiu entretanto.
     const quitOpen = app.querySelector<HTMLDialogElement>('#quit')?.open;
     match = revealAnswer(submitted);
     show(matchView(match), '.feedback .btn');
+    const good = isCorrect(match);
+    playEffect(good ? 'right' : 'wrong');
+    vibrate(good ? 30 : [50, 60, 50]);
     // Em ecrãs baixos: primeiro a reação da mascote, depois todas as respostas.
     const revealed = match;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,6 +208,8 @@ function help(kind: Help): void {
   }
   const before = [...app.querySelectorAll<HTMLElement>('.option')];
   show(matchView(match, kind !== 'trocar'));
+  playEffect(({ metade: 'half', publico: 'crowd', trocar: 'swap' } as const)[kind]);
+  vibrate(20);
   if (kind === 'metade') playCut(before, app.querySelector<HTMLElement>('.options')!);
   live.textContent = { metade: 'Duas respostas erradas eliminadas.', publico: 'O público votou.', trocar: 'Pergunta trocada.' }[kind];
 }
@@ -151,24 +225,54 @@ function next(): void {
     const isRecord = score > records[mode].bestScore;
     records = { ...records, [mode]: addResult(records[mode], { score, correct: match.correctCount, won: match.phase === 'won' }) };
     if (!saveRecords(records)) console.warn('Não foi possível guardar o recorde.');
-    show(resultView(match, profile, isRecord));
-  } else show(matchView(match));
+    const after = addMatch(progress, records, match);
+    progress = after.progress;
+    if (!saveProgress(progress)) console.warn('Não foi possível guardar o progresso.');
+    show(resultView(match, profile, isRecord, progress, after.gains));
+    const won = match.phase === 'won';
+    const news = after.gains.medals.length > 0 || levelOf(progress.xp) > levelOf(after.gains.before);
+    playEffect(won ? 'win' : news ? 'level' : 'end');
+    if (won) vibrate([60, 50, 60, 50, 220]);
+    else if (news) vibrate(120);
+    setMusic('menu', won ? 3200 : 1800);
+  } else {
+    show(matchView(match));
+    playEffect('tap');
+    setMusic(suspense(match.index));
+  }
   window.scrollTo(0, 0);
 }
 
 app.addEventListener('click', (event) => {
   const button = (event.target as Element).closest('button');
   if (!button) return;
-  const { tab: toTab, option, help: helpId, action } = button.dataset;
+  const { tab: toTab, option, help: helpId, theme: toTheme, action } = button.dataset;
+  // Os que têm som próprio não levam o toque.
+  if (!option && !helpId && !['next', 'spin', 'mute'].includes(action ?? '')) playEffect('tap');
   if (toTab) goHome(toTab as Tab);
   else if (option) answer(Number(option));
   else if (helpId) help(helpId as Help);
+  else if (toTheme) {
+    choice = toTheme as ThemeId;
+    setup();
+    window.scrollTo(0, 0);
+  }
   else if (action === 'setup') {
     setup();
     window.scrollTo(0, 0);
   } else if (action === 'edit') goHome('perfil', { editing: true });
   else if (action === 'random') randomLook(button.closest('form')!);
   else if (action === 'start') start();
+  else if (action === 'spin') void spin();
+  else if (action === 'play-drawn' && wheel) {
+    theme = wheel.front;
+    play();
+  } else if (action === 'mute') {
+    changeSound(toggleMute(soundSettings()));
+    playEffect('tap');
+    button.outerHTML = soundButton();
+    app.querySelector<HTMLElement>('.sound')?.focus();
+  }
   else if (action === 'next') next();
   else if (action === 'home') goHome();
   else if (action === 'quit') app.querySelector<HTMLDialogElement>('#quit')?.showModal();
@@ -181,8 +285,12 @@ app.addEventListener('change', (event) => {
     mode = input.value as Difficulty;
     setup('[name=mode]:checked'); // Os temas abertos mudam com a dificuldade.
   } else if (input.name === 'look') setLook(input.value);
-  else if (input.name === 'theme') theme = (input.value as ThemeId) || null;
-  else if (input.name === 'color' || input.name === 'icon' || input.name === 'extra') {
+  else if (input.name === 'sound') {
+    changeSound(setSound(soundSettings(), input.value as 'music' | 'effects' | 'vibration', input.checked));
+    if (input.value === 'effects') playEffect('right');
+    if (input.value === 'vibration') vibrate(60);
+  } else if (input.name === 'theme') choice = (input.value as Choice) || null;
+  else if (input.name === 'color' || input.name === 'icon' || input.name === 'extra' || input.name === 'scene') {
     refreshLook(input.form!);
     if (input.name === 'icon') refreshExtras(input.form!);
   }
@@ -197,4 +305,5 @@ app.addEventListener('submit', (event) => {
   event.preventDefault();
   submitProfile(event.target as HTMLFormElement);
 });
+startSound();
 goHome();

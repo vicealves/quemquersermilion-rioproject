@@ -1,4 +1,4 @@
-import { CHARACTERS, COLORS, type Profile } from '../game/profile';
+import { ACCESSORIES, CHARACTERS, COLORS, type Profile } from '../game/profile';
 import { draw, OPEN_SMILE, shade, shine, SMIRK, TOOTH_SMILE, type Design, type Mood } from './character';
 
 export type Look = Pick<Profile, 'icon' | 'color' | 'extra'>;
@@ -25,6 +25,12 @@ const DESIGNS: Design[] = [
   { ...base, shoes: '#ff9f43', body: '<path d="M70 20c22 0 36 16 36 42v44q0 14-14 14H48q-14 0-14-14V62c0-26 14-42 36-42z" class="c"/>' + shade('M35 96v10q0 14 14 14h43q14 0 14-14V96q-36 16-71 0z') + shine('M43 52q5-14 15-18') + '<path d="M70 20q-12-4-9-13 8-3 9 5 1-8 9-5 3 9-9 13z" fill="#ff5fa8"/><path d="M42 46l-5-3M98 46l5-3M44 104l-5 2M96 104l5 2M70 34v-4M88 108l3 4" class="thin"/>', smile: SMIRK, lids: true }, // Cato
 ];
 
+/** Duas filas de folhas, abertas em cima. */
+const LAUREL = [-1, 1].map((s) => [0, 1, 2, 3, 4].map((i) => {
+  const a = (18 + i * 17) * Math.PI / 180;
+  return `<path d="M0 0q-9-9 0-21 9 12 0 21z" transform="translate(${(70 + s * 42 * Math.sin(a)).toFixed(1)} ${(66 - 44 * Math.cos(a)).toFixed(1)}) rotate(${s * (i * 17 - 32)})" fill="${i % 2 ? '#8be04e' : '#3fbf5a'}" stroke-width="4"/>`;
+}).join('')).join('');
+
 /** Pela mesma ordem de ACCESSORIES. Recebe os olhos, para os óculos assentarem em qualquer cara. */
 const EXTRAS: ((eyes: Design['eyes']) => string)[] = [
   () => '',
@@ -38,6 +44,21 @@ const EXTRAS: ((eyes: Design['eyes']) => string)[] = [
   () => '<path d="M23 68Q20 14 70 14t47 54" stroke-width="13"/><path d="M23 68Q20 14 70 14t47 54" stroke="#f4f2ff" stroke-width="5"/><rect x="12" y="54" width="20" height="32" rx="9" fill="#ff4f9a"/><rect x="108" y="54" width="20" height="32" rx="9" fill="#ff4f9a"/>',
   () => '<path d="M94 32L72 20q-6 12 2 26zM98 32l22-14q7 14-1 27z" fill="#ff4f9a"/><circle cx="96" cy="33" r="7" fill="#ffd23f"/>',
   () => '<path d="M46 34V2h48v32z" fill="#2a2580"/><path d="M46 24h48v9H46z" fill="#ff4f9a" class="thin"/><path d="M32 36q38 10 76 0" stroke-width="13"/><path d="M34 36q36 9 72 0" stroke="#4a43ad" stroke-width="4"/>',
+  () => '<path d="M46 40V21Q25 19 29 4 35-8 50-4 57-14 70-13 83-14 90-4 105-8 111 4 115 19 94 21V40q-24 7-48 0z" fill="#fff"/><path d="M46 31q24 7 48 0M59 12v10M81 12v10" fill="none" class="thin"/>',
+  () => '<path d="M50 33q-10-6-1-12t-2-13M90 33q10-6 1-12t2-13" fill="none" stroke-width="4"/><path d="M30 50Q70 14 110 50" fill="none" stroke-width="13"/><path d="M30 50Q70 14 110 50" fill="none" stroke="#35d6f2" stroke-width="5"/><circle cx="46" cy="2" r="10" fill="#ff4f9a"/><circle cx="94" cy="2" r="10" fill="#ff4f9a"/><path d="M41-1q2-4 6-4M89-1q2-4 6-4" class="shine" stroke-width="3"/>',
+  (eyes) => {
+    const [a, z] = [eyes[0]!, eyes.at(-1)!];
+    const holes = eyes.map((e) => `M${e.x - e.rx} ${e.y}a${e.rx} ${e.ry} 0 1 0 ${e.rx * 2} 0a${e.rx} ${e.ry} 0 1 0-${e.rx * 2} 0z`).join('');
+    const [top, low, peak] = [a.y - 16, a.y + 18, Math.min(...eyes.map((e) => e.y - e.ry)) - 18];
+    return `<path d="M${a.x - 28} ${top}Q70 ${peak} ${z.x + 28} ${top}Q${z.x + 28} ${low} ${z.x + 2} ${low}Q76 ${low} 70 ${low - 9}Q64 ${low} ${a.x - 2} ${low}Q${a.x - 28} ${low} ${a.x - 28} ${top}z${holes}" fill="#e0314f" fill-rule="evenodd" stroke-width="5"/>`;
+  },
+  (eyes) => {
+    const e = eyes.at(-1)!;
+    const r = Math.max(e.rx, e.ry) + 3;
+    return `<path d="M${e.x + r - 2} ${e.y + 6}q12 16 2 36" fill="none" stroke-width="3"/><circle cx="${e.x}" cy="${e.y}" r="${r}" fill="#bff3ff" fill-opacity=".25" stroke-width="7"/><circle cx="${e.x}" cy="${e.y}" r="${r}" fill="none" stroke="#ffd23f" stroke-width="3.5"/>`;
+  },
+  () => '<path d="M33 40Q33 6 70 6t37 34Q70 24 33 40z" fill="#b9793f"/><path d="M52 11q-6 10-5 22M88 11q6 10 5 22M37 24q33-14 66 0" fill="none" stroke="#7b4a22" stroke-width="3"/><path d="M35 34Q8 38 14 54q18-2 34-19zM105 34q27 4 21 20-18-2-34-19z" fill="#8f5a2b"/><path d="M70 7q-14-12-16-2 2 9 16 2zM70 7q14-12 16-2-2 9-16 2z" fill="#d99a5b" stroke-width="4"/>',
+  () => LAUREL,
 ];
 
 function design({ icon, extra }: Look): Design {
@@ -51,4 +72,4 @@ export const avatar = (look: Look, mood: Mood = 'ok', extra = ''): string => dra
 /** Só a cabeça. `inherit`: usa a cor da grelha, para mudar todas de uma vez. */
 export const avatarHead = (look: Look, inherit = false): string => draw(design(look), inherit ? null : COLORS[look.color]!.color, 'ok', 'head', true);
 
-if (DESIGNS.length !== CHARACTERS.length) throw new Error('Falta o desenho de uma personagem.');
+if (DESIGNS.length !== CHARACTERS.length || EXTRAS.length !== ACCESSORIES.length) throw new Error('Falta o desenho de uma personagem.');

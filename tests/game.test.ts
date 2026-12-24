@@ -3,11 +3,16 @@ import { DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
+import { drawTheme } from '../src/game/draw';
 import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from '../src/game/questions';
 import { EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
 import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/records';
+import { addMatch, EMPTY_PROGRESS, fromRecords, levelOf, loadProgress, lockOf, MEDALS, nextReward, REWARDS, saveProgress, titleOf, xpFor, type MedalId, type Progress } from '../src/game/progress';
+import type { AllRecords } from '../src/game/records';
 import type { Difficulty, Match, ThemeId } from '../src/game/types';
 import { mascot } from '../src/ui/mascots';
+import { audible, DEFAULT_SOUND, loadSound, saveSound, setSound, toggleMute } from '../src/ui/sound';
+import { tickTimes } from '../src/ui/wheel';
 
 const MODES = Object.keys(DIFFICULTIES) as Difficulty[];
 const fresh = (mode: Difficulty = 'facil') => createMatch(pickQuestions(QUESTIONS, mode, LEVEL_PLAN));
@@ -137,7 +142,7 @@ describe('perfil', () => {
   it('guarda, lê e recupera de dados estragados', () => {
     let data: string | null = null;
     const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
-    const p = { name: 'Zé', icon: 3, color: 2, extra: 5, favourite: 'arte' as const };
+    const p = { name: 'Zé', icon: 3, color: 2, extra: 5, scene: 2, favourite: 'arte' as const };
     expect(saveProfile(p, store)).toBe(true);
     expect(loadProfile(store)).toEqual(p);
     data = '{"name":5,"icon":99,"color":-1,"favourite":"toString"}';
@@ -169,5 +174,150 @@ describe('mascotes', () => {
       expect(new Set(art).size).toBe(ids.length);
       expect(art.filter((a) => !a.startsWith('<svg') || /undefined|NaN/.test(a))).toEqual([]);
     }
+  });
+});
+
+describe('progresso', () => {
+  const none = () => Object.fromEntries(MODES.map((d) => [d, EMPTY_RECORDS])) as AllRecords;
+  /** Joga até ao fim com `n` certas e devolve o que o jogo guardaria. */
+  const finish = (n: number, { mode = 'facil' as Difficulty, records = none(), progress = EMPTY_PROGRESS as Progress, help = false } = {}) => {
+    let m = fresh(mode);
+    if (help) m = applyHelp(m, 'metade', QUESTIONS);
+    while (m.phase === 'question') m = play(m, m.index < n);
+    const after = { ...records, [mode]: addResult(records[mode], { score: 0, correct: m.correctCount, won: m.phase === 'won' }) };
+    return { records: after, match: m, ...addMatch(progress, after, m) };
+  };
+  const ids = (r: { gains: { medals: { id: MedalId }[] } }) => r.gains.medals.map((m) => m.id);
+
+  it('sobe de nível nos valores certos', () => {
+    expect([0, 49, 50, 149, 150].map(levelOf)).toEqual([1, 1, 2, 2, 3]);
+    expect(levelOf(xpFor(30))).toBe(30);
+    expect(levelOf(1e9)).toBe(30);
+    expect([1, 2, 3, 9, 10, 30].map(titleOf)).toEqual(['Estreante', 'Estreante', 'Concorrente', 'Semifinalista', 'Finalista', 'Lenda do Estúdio']);
+  });
+  it('dá experiência por dificuldade e conta os temas', () => {
+    expect(finish(5).gains.xp).toBe(50);
+    expect(finish(12, { mode: 'expert' }).gains.xp).toBe(460);
+    const { progress } = finish(5);
+    const t = Object.values(progress.themes);
+    expect([t.reduce((n, x) => n + x.seen, 0), t.reduce((n, x) => n + x.right, 0), progress.right]).toEqual([6, 5, 5]);
+  });
+  it('não conta uma partida por acabar, nem a pergunta trocada', () => {
+    expect(() => addMatch(EMPTY_PROGRESS, none(), play(fresh(), true))).toThrow();
+    const pool = QUESTIONS.filter((q) => q.category === 'arte');
+    const swapped = applyHelp(createMatch(pickQuestions(pool, 'facil', LEVEL_PLAN)), 'trocar', pool);
+    expect(addMatch(EMPTY_PROGRESS, none(), play(swapped, false)).progress.themes).toEqual({ arte: { seen: 1, right: 0 } });
+  });
+  it('dá cada conquista na altura certa', () => {
+    expect(ids(finish(0))).toEqual([]);
+    expect(ids(finish(1))).toEqual(['luz']);
+    expect(ids(finish(6))).toEqual(['luz', 'meio']);
+    expect(ids(finish(11))).toContain('quase');
+    expect(ids(finish(11))).not.toContain('topo');
+    expect(ids(finish(12))).toEqual(expect.arrayContaining(['topo', 'sozinho']));
+    expect(ids(finish(12))).not.toContain('quase');
+    expect(ids(finish(12, { help: true }))).not.toContain('sozinho');
+    expect(ids(finish(12, { mode: 'dificil' }))).toContain('dificil');
+    let s = finish(12, { mode: 'expert' });
+    expect(ids(s)).toContain('expert');
+    for (const mode of ['facil', 'media'] as const) s = finish(12, { ...s, mode });
+    expect(ids(s)).toContain('topo3');
+    expect(ids(s)).not.toContain('todas');
+    s = finish(12, { ...s, mode: 'dificil' });
+    expect(ids(s)).toContain('todas');
+    const old = s.progress.medals;
+    expect(ids(finish(12, { ...s })).filter((id) => old.includes(id))).toEqual([]); // Nunca se repetem.
+    const at = (played: number, patch: Partial<Progress>) => ids(finish(1, { records: { ...none(), facil: { ...EMPTY_RECORDS, played } }, progress: { ...EMPTY_PROGRESS, ...patch } }));
+    expect(at(8, {})).not.toContain('partidas10');
+    expect(at(9, {})).toContain('partidas10');
+    expect(at(49, {})).toContain('partidas50');
+    expect(at(0, { right: 98 })).not.toContain('certas100');
+    expect(at(0, { right: 99 })).toContain('certas100');
+    expect(at(0, { right: 999 })).toContain('certas1000');
+    const themes = (n: number, t = { seen: 1, right: 0 }) => Object.fromEntries((Object.keys(THEMES) as ThemeId[]).slice(0, n).map((id) => [id, t]));
+    expect(at(0, { themes: themes(10) })).toContain('temas10');
+    expect(at(0, { themes: themes(22) })).toContain('temas22');
+    expect(at(0, { themes: themes(1, { seen: 40, right: 36 }) })).toContain('mestre');
+    expect(at(0, { themes: themes(1, { seen: 20, right: 20 }) })).not.toContain('mestre');
+  });
+  it('cada prémio está fechado no início e abre com a sua condição', () => {
+    expect(new Set(REWARDS.map((r) => r.part + r.index)).size).toBe(16);
+    expect(MEDALS).toHaveLength(16);
+    for (const r of REWARDS) {
+      expect(lockOf(EMPTY_PROGRESS, r.part, r.index), r.how).toBe(r);
+      const near = { ...EMPTY_PROGRESS, xp: xpFor(r.level ?? 1) - 1, medals: MEDALS.map((m) => m.id).filter((id) => id !== r.medal) };
+      expect(lockOf(near, r.part, r.index), r.how).toBe(r);
+      const done = { ...EMPTY_PROGRESS, xp: xpFor(r.level ?? 1), medals: r.medal ? [r.medal] : [] };
+      expect(lockOf(done, r.part, r.index), r.how).toBeNull();
+    }
+    expect(lockOf(EMPTY_PROGRESS, 'icon', 0)).toBeNull();
+    expect(finish(12).gains.rewards.map((r) => r.how)).toEqual(expect.arrayContaining(['Nível 2', 'Vence uma partida', 'Vence sem ajudas']));
+    expect(nextReward({ ...EMPTY_PROGRESS, xp: xpFor(30), medals: MEDALS.map((m) => m.id) })).toBeNull();
+  });
+  it('quem já jogava recebe o que os recordes provam e fica com o que tinha vestido', () => {
+    const records = { ...none(), facil: { bestScore: 1, bestCorrect: 12, played: 5, won: 1 }, media: { bestScore: 1, bestCorrect: 4, played: 2, won: 0 } };
+    const p = fromRecords(records, { ...EMPTY_PROFILE, name: 'Zé', icon: 10, extra: 1 });
+    expect([p.xp, p.right]).toEqual([280, 16]);
+    expect(p.medals).toEqual(['luz', 'meio', 'topo']);
+    expect(p.kept).toEqual(['icon:10']);
+    expect(lockOf(p, 'icon', 10)).toBeNull();
+    expect(lockOf(p, 'icon', 7)).not.toBeNull();
+    expect(fromRecords(none(), EMPTY_PROFILE)).toEqual(EMPTY_PROGRESS);
+  });
+  it('guarda, lê e recupera de dados estragados', () => {
+    let data: string | null = null;
+    const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
+    expect(loadProgress(store)).toBeNull();
+    const { progress } = finish(12);
+    expect(saveProgress(progress, store)).toBe(true);
+    expect(loadProgress(store)).toEqual(progress);
+    data = '{"xp":-5,"right":"x","themes":{"arte":{"seen":2,"right":9},"toString":{"seen":1},"musica":null},"medals":["luz","falsa"],"kept":"icon:8"}';
+    expect(loadProgress(store)).toEqual({ xp: 0, right: 0, themes: { arte: { seen: 2, right: 2 } }, medals: ['luz'], kept: [] });
+    data = '{mau';
+    expect(loadProgress(store)).toBeNull();
+    expect(saveProgress(progress, () => { throw new Error('bloqueado'); })).toBe(false);
+  });
+});
+
+describe('roda dos temas', () => {
+  const all = Object.keys(THEMES) as ThemeId[];
+  it('chega a todos os temas, com a mesma sorte, e não repete os que se evitam', () => {
+    const hits = new Map<ThemeId, number>();
+    for (let i = 0; i < 2200; i++) { const t = drawTheme(all, [], () => (i + 0.5) / 2200); hits.set(t, (hits.get(t) ?? 0) + 1); }
+    expect([...hits.values()]).toEqual(all.map(() => 100));
+    for (let i = 0; i < 100; i++) expect(['arte', 'musica']).not.toContain(drawTheme(all, ['arte', 'musica', null], () => i / 100));
+    expect(drawTheme(['arte'], ['arte'])).toBe('arte');
+    expect(() => drawTheme([])).toThrow();
+  });
+  it('os estalidos abrandam até ao fim', () => {
+    const t = tickTimes(40, 3800);
+    const gaps = t.slice(1).map((x, i) => x - t[i]!);
+    expect(gaps.every((g, i) => i === 0 || i < 12 || g >= gaps[i - 1]! - 1)).toBe(true);
+    expect(gaps.at(-1)!).toBeGreaterThan(300);
+    expect(t.at(-1)!).toBeLessThan(3800);
+  });
+});
+
+describe('som', () => {
+  it('guarda, lê e recupera de dados estragados', () => {
+    let data: string | null = null;
+    const store = () => ({ getItem: () => data, setItem: (_: string, v: string) => { data = v; } });
+    expect(loadSound(store)).toEqual(DEFAULT_SOUND);
+    const s = { music: false, effects: true, vibration: false, mute: true };
+    expect(saveSound(s, store)).toBe(true);
+    expect(loadSound(store)).toEqual(s);
+    data = '{"music":"sim","effects":false}';
+    expect(loadSound(store)).toEqual({ ...DEFAULT_SOUND, effects: false });
+    data = '{mau';
+    expect(loadSound(store)).toEqual(DEFAULT_SOUND);
+    expect(saveSound(s, () => { throw new Error('bloqueado'); })).toBe(false);
+  });
+  it('o botão cala tudo e volta ao que estava', () => {
+    const onlyMusic = { ...DEFAULT_SOUND, effects: false };
+    expect(audible(toggleMute(onlyMusic))).toBe(false);
+    expect(toggleMute(toggleMute(onlyMusic))).toEqual(onlyMusic);
+    expect(audible(toggleMute({ ...DEFAULT_SOUND, music: false, effects: false }))).toBe(true);
+    expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'effects', true)).toEqual({ music: false, effects: true, vibration: true, mute: false });
+    expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'vibration', false).mute).toBe(true);
   });
 });
