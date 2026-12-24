@@ -354,4 +354,4 @@ body:has(#app > .studio) { background: #14124a; }
 @keyframes shake { 25% { transform: translateX(-7px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
 @keyframes sheet { from { transform: translateY(40%); opacity: 0; } }
 @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } .confetti { display: none; } }
+.calm *, .calm ::before, .calm ::after { animation: none !important; transition: none !important; } .calm .confetti { display: none; }

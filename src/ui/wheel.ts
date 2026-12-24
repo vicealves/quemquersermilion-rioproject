@@ -1,6 +1,7 @@
 import { DIFFICULTIES, LADDER, THEMES } from '../config';
 import type { Difficulty, ThemeId } from '../game/types';
 import { mascot, THEME_COLORS } from './mascots';
+import { motionOn } from './motion';
 import { ICONS, soundButton, SPOT } from './parts';
 
 /** O tambor: as placas dos temas à volta de um cilindro deitado. Só uma fica de frente. */
@@ -52,7 +53,7 @@ export async function spinTo(root: HTMLElement, themes: readonly ThemeId[], from
   const step = 360 / n;
   const turn = (k: number) => `translateZ(calc(var(--r) * var(--slot) * -1)) rotateX(${(-(a + k) * step).toFixed(2)}deg)`;
   root.querySelector('.front')?.classList.remove('front');
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (motionOn()) {
     const frames = Array.from({ length: 41 }, (_, i) => ({ offset: i / 40, transform: turn(steps * (1 - (1 - i / 40) ** 3)) }));
     const timers = tickTimes(steps).map((t) => setTimeout(() => reel.isConnected && onTick(), t));
     root.classList.add('spinning');

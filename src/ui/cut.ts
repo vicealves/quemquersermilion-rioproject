@@ -1,6 +1,8 @@
+import { motionOn } from './motion';
+
 /** Animação do 50:50: um risco de luz corta as duas placas eliminadas e as metades caem. Só decorativa. */
 export function playCut(before: HTMLElement[], options: HTMLElement): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!motionOn()) return;
   options.classList.add('cut');
   const plates = [...options.querySelectorAll<HTMLElement>('.option')];
   plates.filter((p) => p.classList.contains('gone')).forEach((plate, n) => {

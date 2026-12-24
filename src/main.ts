@@ -12,6 +12,7 @@ import { addResult, loadRecords, saveRecords } from './game/records';
 import type { Difficulty, Help, Match, ThemeId } from './game/types';
 import { avatar } from './ui/avatars';
 import { setLook } from './ui/look';
+import { motionOn, setMotion, startMotion } from './ui/motion';
 import { playCut } from './ui/cut';
 import { accessoryPicks } from './ui/profile-view';
 import { scene } from './ui/scenes';
@@ -185,7 +186,7 @@ function answer(option: number): void {
     vibrate(good ? 30 : [50, 60, 50]);
     // Em ecrãs baixos: primeiro a reação da mascote, depois todas as respostas.
     const revealed = match;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = !motionOn();
     setTimeout(() => {
       if (match === revealed) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
     }, calm ? 0 : 1100);
@@ -285,6 +286,7 @@ app.addEventListener('change', (event) => {
     mode = input.value as Difficulty;
     setup('[name=mode]:checked'); // Os temas abertos mudam com a dificuldade.
   } else if (input.name === 'look') setLook(input.value);
+  else if (input.name === 'motion') setMotion(input.checked);
   else if (input.name === 'sound') {
     changeSound(setSound(soundSettings(), input.value as 'music' | 'effects' | 'vibration', input.checked));
     if (input.value === 'effects') playEffect('right');
@@ -305,5 +307,6 @@ app.addEventListener('submit', (event) => {
   event.preventDefault();
   submitProfile(event.target as HTMLFormElement);
 });
+startMotion();
 startSound();
 goHome();

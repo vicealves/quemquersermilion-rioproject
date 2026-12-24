@@ -11,6 +11,7 @@ import { addMatch, EMPTY_PROGRESS, fromRecords, levelOf, loadProgress, lockOf, M
 import type { AllRecords } from '../src/game/records';
 import type { Difficulty, Match, ThemeId } from '../src/game/types';
 import { mascot } from '../src/ui/mascots';
+import { readMotion } from '../src/ui/motion';
 import { audible, DEFAULT_SOUND, loadSound, saveSound, setSound, toggleMute } from '../src/ui/sound';
 import { tickTimes } from '../src/ui/wheel';
 
@@ -320,4 +321,8 @@ describe('som', () => {
     expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'effects', true)).toEqual({ music: false, effects: true, vibration: true, mute: false });
     expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'vibration', false).mute).toBe(true);
   });
+});
+
+describe('animações', () => {
+  it('só a escolha do jogador passa à frente do sistema', () => expect(['sim', 'nao', null, 'lixo'].map(readMotion)).toEqual([true, false, null, null]));
 });

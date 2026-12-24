@@ -6,6 +6,7 @@ import type { ThemeId } from '../game/types';
 import { avatar, avatarHead, type Look } from './avatars';
 import { currentLook, LOOKS } from './look';
 import { mascot } from './mascots';
+import { motionOn } from './motion';
 import { esc, icon, ICONS, pts, SPOT } from './parts';
 import { scene } from './scenes';
 import { canVibrate, soundSettings } from './sound';
@@ -28,15 +29,16 @@ export const accessoryPicks = (look: Look & { scene: number }, progress: Progres
 
 const PARTS = { icon: 'Boneco', color: 'Cor', extra: 'Acessório', scene: 'Cenário' };
 
-function soundBox(): string {
+function switchBox(): string {
   const s = soundSettings();
-  const rows: [string, string, boolean][] = [['music', 'Música', s.music && !s.mute], ['effects', 'Efeitos', s.effects && !s.mute]];
-  if (canVibrate()) rows.push(['vibration', 'Vibração', s.vibration]);
-  return `<fieldset class="switches"><legend>Som</legend><div>${rows.map(([id, label, on]) =>
-    `<label><span>${label}</span><input type="checkbox" role="switch" name="sound" value="${id}" ${on ? 'checked' : ''}/><i></i></label>`).join('')}</div></fieldset>`;
+  const rows: [name: string, value: string, label: string, on: boolean][] = [['sound', 'music', 'Música', s.music && !s.mute], ['sound', 'effects', 'Efeitos', s.effects && !s.mute]];
+  if (canVibrate()) rows.push(['sound', 'vibration', 'Vibração', s.vibration]);
+  rows.push(['motion', 'motion', 'Animações', motionOn()]);
+  return `<fieldset class="switches"><legend>Som e animações</legend><div>${rows.map(([name, value, label, on]) =>
+    `<label><span>${label}</span><input type="checkbox" role="switch" name="${name}" value="${value}" ${on ? 'checked' : ''}/><i></i></label>`).join('')}</div></fieldset>`;
 }
 
-const optionsBox = () => `${soundBox()}<fieldset class="look"><legend>Aparência</legend><div class="modes three">${Object.entries(LOOKS).map(([id, label]) =>
+const optionsBox = () => `${switchBox()}<fieldset class="look"><legend>Aparência</legend><div class="modes three">${Object.entries(LOOKS).map(([id, label]) =>
   `<label><input type="radio" name="look" value="${id}" ${id === currentLook() ? 'checked' : ''}/>${label}</label>`).join('')}</div></fieldset>
   <p class="note">O perfil fica apenas neste dispositivo.</p>`;
 
