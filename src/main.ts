@@ -27,7 +27,7 @@ let profile = loadProfile();
 
 function show(html: string, focus = 'h1'): void {
   app.innerHTML = html;
-  app.querySelector<HTMLElement>(focus)?.focus({ preventScroll: focus === 'h1' });
+  app.querySelector<HTMLElement>(focus)?.focus({ preventScroll: !focus.startsWith('[') });
 }
 
 function goHome(next: Tab = 'jogar'): void {
@@ -35,11 +35,6 @@ function goHome(next: Tab = 'jogar'): void {
   tab = next;
   show(homeView(tab, { records, profile }));
   window.scrollTo(0, 0);
-}
-
-/** A bola da escada tem a cor da personagem. */
-function paintBall(): void {
-  document.documentElement.style.setProperty('--ball', COLORS[profile.color]!.color);
 }
 
 function submitProfile(form: HTMLFormElement): void {
@@ -54,7 +49,6 @@ function submitProfile(form: HTMLFormElement): void {
   if (error) return input.focus();
   profile = { name: cleanName(name), icon: Number(data.get('icon')), color: Number(data.get('color')), favourite: (data.get('favourite') as ThemeId) || null };
   input.value = profile.name;
-  paintBall();
   saved.textContent = saveProfile(profile) ? 'Perfil guardado.' : 'Não foi possível guardar. O perfil dura até fechares o jogo.';
 }
 
@@ -72,7 +66,7 @@ const matchPool = () => (theme ? pool.filter((q) => q.category === theme) : pool
 function start(): void {
   try {
     match = createMatch(pickQuestions(matchPool(), mode, LEVEL_PLAN));
-    show(matchView(match));
+    show(matchView(match, profile));
     window.scrollTo(0, 0);
   } catch (error) {
     console.error(error);
@@ -86,13 +80,18 @@ function answer(option: number): void {
   const submitted = submitAnswer(match, option);
   if (submitted === match) return;
   match = submitted;
-  show(matchView(match));
+  show(matchView(match, profile));
   setTimeout(() => {
     if (match !== submitted) return; // O jogador saiu entretanto.
     const quitOpen = app.querySelector<HTMLDialogElement>('#quit')?.open;
     match = revealAnswer(submitted);
-    show(matchView(match), '.feedback .btn');
-    window.scrollTo(0, document.documentElement.scrollHeight); // Em ecrãs baixos, mostra todas as respostas.
+    show(matchView(match, profile), '.feedback .btn');
+    // Em ecrãs baixos: primeiro a reação no palco, depois todas as respostas.
+    const revealed = match;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      if (match === revealed) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: calm ? 'auto' : 'smooth' });
+    }, calm ? 0 : 1100);
     if (quitOpen) app.querySelector<HTMLDialogElement>('#quit')?.showModal();
     const q = currentQuestion(match);
     live.textContent = isCorrect(match) ? 'Resposta certa.' : `Resposta errada. A certa é ${q.options[q.correctOptionIndex]}.`;
@@ -110,7 +109,7 @@ function help(kind: Help): void {
     live.textContent = 'Esta ajuda não está disponível.';
     return;
   }
-  show(matchView(match, kind !== 'trocar'));
+  show(matchView(match, profile, kind !== 'trocar'));
   live.textContent = { metade: 'Duas respostas erradas eliminadas.', publico: 'O público votou.', trocar: 'Pergunta trocada.' }[kind];
 }
 
@@ -125,8 +124,8 @@ function next(): void {
     const isRecord = score > records[mode].bestScore;
     records = { ...records, [mode]: addResult(records[mode], { score, correct: match.correctCount, won: match.phase === 'won' }) };
     if (!saveRecords(records)) console.warn('Não foi possível guardar o recorde.');
-    show(resultView(match, isRecord));
-  } else show(matchView(match));
+    show(resultView(match, profile, isRecord));
+  } else show(matchView(match, profile));
   window.scrollTo(0, 0);
 }
 
@@ -166,6 +165,4 @@ app.addEventListener('submit', (event) => {
   event.preventDefault();
   submitProfile(event.target as HTMLFormElement);
 });
-
-paintBall();
 goHome();

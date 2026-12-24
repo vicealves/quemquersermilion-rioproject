@@ -8,6 +8,8 @@ import type { Difficulty, Help, Match, ThemeId } from '../game/types';
 
 export type Tab = 'jogar' | 'recordes' | 'perfil' | 'regras';
 
+type Look = Pick<Profile, 'icon' | 'color'>;
+
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const pts = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
@@ -36,23 +38,34 @@ function helpBar(m: Match): string {
   }).join('')}</div>`;
 }
 
-/** Escada: a bola está no degrau já conquistado. */
-function stairs(reached: number, extra = ''): string {
+/** O concorrente: a cara escolhida no perfil, com braços e pernas. */
+function figure(p: Look): string {
+  return `<b class="fig"><svg viewBox="-7 0 54 52" aria-hidden="true"><g class="limbs"><path d="M15 36v13h-4M25 36v13h4"/><path class="arm-l" d="M4 24l-7 7"/><path class="arm-r" d="M36 24l7 7"/></g>
+    <circle class="disc" cx="20" cy="20" r="18.5" style="fill:${COLORS[p.color]!.color}"/>${AVATAR_ICONS[p.icon]!.art}</svg></b><b class="beam"></b>`;
+}
+
+const HEADS = ['<circle cx="12" cy="11" r="8"/>', '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="3.5" r="3.5"/>', '<path d="M4 11a8 8 0 0 1 16 0h4v3H4z"/><circle cx="12" cy="12" r="7.5"/>'];
+/** Público de costas, na borda do palco. */
+const crowd = (n = 11) => `<div class="crowd" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
+  `<svg style="--i:${(i * 5) % 7}" viewBox="0 0 24 24">${HEADS[(i * 2 + (i >> 2)) % 3]}<path d="M1 26q1-8 11-8t11 8z"/></svg>`).join('')}</div>`;
+
+/** Escada: a personagem está no degrau já conquistado. */
+function stairs(reached: number, who: string, extra = ''): string {
   const steps = LADDER.map(
-    (_, i) => `<i class="${i < reached ? 'on' : ''}" style="--i:${i}">${i === Math.max(0, reached - 1) ? '<b class="ball"></b>' : ''}</i>`,
+    (_, i) => `<i class="${i < reached ? 'on' : ''}" style="--i:${i}">${i === Math.max(0, reached - 1) ? who : ''}</i>`,
   ).join('');
   return `<div class="stairs ${extra}" style="--n:${LADDER.length}" aria-hidden="true">${steps}</div>`;
 }
 
-/** Progresso da partida: degraus feitos (cheios), o atual (com a bola) e os que faltam (vazios). */
-function progress(m: Match): string {
+/** Progresso da partida: degraus feitos (cheios), o atual (com a personagem) e os que faltam (vazios). */
+function progress(m: Match, p: Look): string {
   const revealed = m.phase === 'revealed';
   const right = revealed && isCorrect(m);
   const now = right ? 'on cheer' : revealed ? 'now miss' : 'now';
   const steps = m.questions.map((_, i) =>
-    i === m.index ? `<i class="${now}" style="--i:${i}"><b class="ball"></b></i>` : `<i class="${i < m.index ? 'on' : 'todo'}" style="--i:${i}"></i>`).join('');
-  return `<div class="progress">${revealed ? '' : `<p class="stake"><span>Se acertares ficas com </span><strong>${pts(LADDER[m.index]!)} pontos</strong></p>`}
-      <div class="stairs ${m.phase === 'question' && m.index > 0 ? 'hop' : ''}" style="--n:${m.questions.length}" aria-hidden="true">${steps}</div></div>`;
+    i === m.index ? `<i class="${now}" style="--i:${i}">${figure(p)}</i>` : `<i class="${i < m.index ? 'on' : 'todo'}" style="--i:${i}"></i>`).join('');
+  return `<div class="progress">${revealed ? '' : `<p class="stake"><span class="tall">Se acertares ficas com </span><span class="short">Sobes a </span><strong>${pts(LADDER[m.index]!)} pontos</strong></p>`}
+      <div class="stairs ${m.phase === 'question' && m.index > 0 ? 'hop' : ''}" style="--n:${m.questions.length}" aria-hidden="true">${steps}</div></div>${crowd()}`;
 }
 
 /** Só em desenvolvimento: o build apaga esta aba, por isso nunca chega aos jogadores. */
@@ -67,7 +80,7 @@ function tabBar(active: Tab): string {
     .join('')}${ADMIN_TAB}</nav>`;
 }
 
-function face(p: Pick<Profile, 'icon' | 'color'>): string {
+function face(p: Look): string {
   return `<svg class="face" viewBox="0 0 40 40" aria-hidden="true"><circle class="disc" cx="20" cy="20" r="18.5" style="fill:${COLORS[p.color]!.color}"/>${AVATAR_ICONS[p.icon]!.art}</svg>`;
 }
 
@@ -90,8 +103,8 @@ export function homeView(tab: Tab, state: HomeState): string {
 }
 
 function playTab({ profile: p }: HomeState): string {
-  return `<section class="hero"><button class="player" data-tab="perfil">${face(p)}<span>${p.name ? `Olá, ${esc(p.name)}` : 'Criar perfil'}</span></button>${stairs(LADDER.length, 'climb')}</section>
-    <div class="intro"><h1 tabindex="-1">${esc(APP_NAME)}</h1><p class="tagline">${esc(TAGLINE)}</p>
+  return `<section class="hero stage"><i class="drape"></i><i class="drape far"></i><i class="valance"></i><button class="player" data-tab="perfil">${face(p)}<span>${p.name ? `Olá, ${esc(p.name)}` : 'Criar perfil'}</span></button>${stairs(LADDER.length, figure(p), 'climb proud')}${crowd()}</section>
+    <div class="intro"><h1 class="sign" tabindex="-1">${esc(APP_NAME)}</h1><p class="tagline">${esc(TAGLINE)}</p>
     <button class="btn" data-action="setup">Jogar</button></div>`;
 }
 
@@ -116,11 +129,11 @@ export function bestText(r: Records): string {
   return r.played ? `O teu recorde neste modo: ${pts(r.bestScore)} pontos` : 'Ainda não jogaste neste modo.';
 }
 
-function recordsTab({ records }: HomeState): string {
+function recordsTab({ records, profile }: HomeState): string {
   const rows = (Object.entries(DIFFICULTIES) as [Difficulty, string][]).map(([id, label]) => {
     const r = records[id];
     return `<li><div class="row"><span class="level ${id}">${label}</span><strong>${pts(r.bestScore)}<small> pontos</small></strong></div>
-      ${stairs(r.bestCorrect)}<p>${r.played ? `Partidas: ${r.played}. Chegadas ao topo: ${r.won}.` : 'Ainda não jogaste neste modo.'}</p></li>`;
+      ${stairs(r.bestCorrect, `<b class="ball">${face(profile)}</b>`)}<p>${r.played ? `Partidas: ${r.played}. Chegadas ao topo: ${r.won}.` : 'Ainda não jogaste neste modo.'}</p></li>`;
   }).join('');
   return `<h1 tabindex="-1">Recordes</h1><ul class="records">${rows}</ul><p class="note">Guardado apenas neste dispositivo.</p>`;
 }
@@ -157,7 +170,7 @@ function rulesTab(): string {
 }
 
 /** still: redesenha sem repetir a animação de entrada. */
-export function matchView(m: Match, still = false): string {
+export function matchView(m: Match, player: Look, still = false): string {
   const q = currentQuestion(m);
   const revealed = m.phase === 'revealed';
   const right = revealed && isCorrect(m);
@@ -185,19 +198,19 @@ export function matchView(m: Match, still = false): string {
       <p>${right ? `Tens ${pts(scoreFor(m.correctCount, LADDER))} pontos.` : `A resposta certa é: ${esc(q.options[q.correctOptionIndex]!).replace(/\.$/, '')}.`} ${esc(q.explanation ?? '')}</p>
       <button class="btn" data-action="next">${right && !last ? 'Próxima pergunta' : 'Ver resultado'}</button></section>`
     : '';
-  return `<main class="match phase-${m.phase} ${still ? 'still' : ''}"><div class="top"><header><button class="quit" data-action="quit" aria-label="Sair da partida">${ICONS.close}</button>
+  return `<main class="match phase-${m.phase} ${revealed ? (right ? 'yes' : 'no') : ''} ${still ? 'still' : ''}"><div class="top stage"><i class="drape"></i><i class="drape far"></i><header><button class="quit" data-action="quit" aria-label="Sair da partida">${ICONS.close}</button>
       <p>Pergunta <strong>${m.index + 1}</strong> de ${m.questions.length}</p><p class="points"><span>Pontos</span> <strong>${pts(scoreFor(m.correctCount, LADDER))}</strong></p></header>
-    ${progress(m)}</div>
+    ${progress(m, player)}</div>
     <div class="ask"><p class="cat"><span class="level ${q.difficulty}">${DIFFICULTIES[q.difficulty]}</span><span aria-hidden="true">${THEMES[q.category].icon}</span>${THEMES[q.category].label}</p><h1 tabindex="-1" ${q.question.length > 90 ? 'class="long"' : ''}>${esc(q.question)}</h1></div>
     ${revealed ? '' : helpBar(m)}${m.index === 0 && !revealed ? '<p class="hint">Um toque e a resposta fica dada.</p>' : ''}<div class="options">${options}</div>${feedback}</main>
     <dialog id="quit"><h2>Sair da partida?</h2><p>Esta partida não conta para os recordes.</p>
       <button class="btn" data-action="stay">Continuar a jogar</button><button class="btn quiet" data-action="home">Sair</button></dialog>`;
 }
 
-export function resultView(m: Match, isRecord: boolean): string {
+export function resultView(m: Match, player: Look, isRecord: boolean): string {
   const won = m.phase === 'won';
   const confetti = won ? `<div class="confetti" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i * 13) % 10};--c:${i % 4}"></i>`).join('')}</div>` : '';
-  return `<main class="result ${won ? 'won' : ''}">${confetti}${stairs(m.correctCount, 'climb')}
+  return `<main class="result ${won ? 'won' : ''}">${confetti}<div class="stage finale"><i class="drape"></i><i class="drape far"></i><i class="valance"></i>${stairs(m.correctCount, figure(player), `climb ${won ? 'proud' : ''}`)}${crowd()}</div>
     <h1 tabindex="-1">${won ? 'Chegaste ao topo!' : 'Fim da partida'}</h1>
     <p class="score">${pts(scoreFor(m.correctCount, LADDER))}<small> pontos</small></p>
     ${isRecord ? '<p class="badge">Novo recorde</p>' : ''}
