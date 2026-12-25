@@ -2,9 +2,8 @@ export type Difficulty = 'facil' | 'media' | 'dificil' | 'expert';
 /** Nível dentro da dificuldade: 1 é o mais acessível. */
 export type Level = 1 | 2 | 3;
 export type ThemeId =
-  | 'historia' | 'geografia' | 'ciencia' | 'natureza' | 'astronomia' | 'literatura' | 'arte' | 'musica'
-  | 'cinema' | 'desporto' | 'portugal' | 'cultura' | 'tecnologia' | 'invencoes' | 'mitologia' | 'lingua'
-  | 'comida' | 'corpo' | 'politica' | 'matematica' | 'celebridades' | 'misterios';
+  | 'historia' | 'geografia' | 'ciencia' | 'natureza' | 'arte' | 'musica' | 'cinema' | 'desporto'
+  | 'portugal' | 'cultura' | 'tecnologia' | 'mitologia' | 'lingua' | 'comida' | 'corpo';
 
 export interface Question {
   id: string;

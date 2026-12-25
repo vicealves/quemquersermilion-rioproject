@@ -1,12 +1,15 @@
 import type { ThemeId } from '../game/types';
 import { draw, OPEN_SMILE, shade, shine, SMIRK, TOOTH_SMILE, type Design, type Mood } from './character';
 
+/** Mascotes sem tema próprio: aparecem no início e no Desafio do dia. */
+type Guest = 'astronomia' | 'invencoes' | 'misterios';
+
 /** Cor de luz de cada tema: moldura do ecrã e corpo da mascote. */
-export const THEME_COLORS: Record<ThemeId, string> = {
-  historia: '#ffb45e', geografia: '#ffb02e', ciencia: '#4fcf95', natureza: '#9fd356', astronomia: '#b9a0dc', literatura: '#ff8f5c',
+export const THEME_COLORS: Record<ThemeId | Guest, string> = {
+  historia: '#ffb45e', geografia: '#ffb02e', ciencia: '#4fcf95', natureza: '#9fd356', astronomia: '#b9a0dc',
   arte: '#f58a7e', musica: '#f2708f', cinema: '#ff6b6b', desporto: '#6cc0e0', portugal: '#62c97a', cultura: '#f5b83d',
   tecnologia: '#6fd0cf', invencoes: '#ffd766', mitologia: '#c39adb', lingua: '#6fa8dc', comida: '#ff9f43', corpo: '#f58fa0',
-  politica: '#8db4dd', matematica: '#5fcfb8', celebridades: '#ffcf5c', misterios: '#a99bdb',
+  misterios: '#a99bdb',
 };
 
 const speaker = (x: number) => `<g class="speaker"><circle cx="${x}" cy="97" r="15" fill="#5a1f2e"/><circle cx="${x}" cy="97" r="8.5" fill="#a3423f" class="thin"/><circle cx="${x}" cy="97" r="3" fill="#f5b83d" class="thin"/></g>`;
@@ -17,9 +20,8 @@ const later = (s: number, art: string) => art.replace('style="', `style="animati
 /** Letra em traço, com contorno. */
 const letter = (d: string, color: string) => `<path d="${d}" fill="none" stroke-width="11"/><path d="${d}" fill="none" stroke="${color}" stroke-width="5"/>`;
 const EYES = [{ x: 56, y: 66, rx: 12, ry: 14 }, { x: 84, y: 66, rx: 12, ry: 14 }];
-const star = (x: number, y: number) => `<path d="M${x} ${y - 9}q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9z" fill="#fff" class="thin"/>`;
 
-const DESIGNS: Record<ThemeId, Design> = {
+const DESIGNS: Record<ThemeId | Guest, Design> = {
   // Ampulheta avó: óculos redondos e areia a cair.
   historia: {
     shoes: '#8a6fc4', eyes: EYES, smile: TOOTH_SMILE,
@@ -60,12 +62,6 @@ const DESIGNS: Record<ThemeId, Design> = {
     shoes: '#6fd0cf', eyes: EYES, smile: OPEN_SMILE,
     body: `${part('flame', 70, 116, '<path d="M60 116q-3 12 10 24 13-12 10-24z" fill="#ff7a45" class="thin"/><path d="M66 116q-1 7 4 13 5-6 4-13z" fill="#f5b83d" stroke="none"/>')}
       <path d="M34 76Q10 90 14 120l24-8zM106 76q24 14 20 44l-24-8z" class="c"/><path d="M70 0c32 20 46 62 36 112-1 5-4 8-9 8H43c-5 0-8-3-9-8C24 62 38 20 70 0z" fill="#fff6e4"/><path d="M70 0c14 9 24 22 30 38q-30 8-60 0C46 22 56 9 70 0z" class="c"/>${shade('M33 98q1 22 10 22h54q9 0 10-22-37 20-74 0z')}<path d="M34 110q36 9 72 0" class="thin"/>${shine('M56 22q4-6 9-10')}`,
-  },
-  // Livro sonhador, de marcador ao vento.
-  literatura: {
-    shoes: '#4f9fcf', eyes: EYES, cheeks: '#e8503f', smile: '<path d="M60 89q10 9 20 0" fill="none"/>',
-    body: `${part('wag', 96, 26, '<path d="M88 28V-2l8 7 8-7v30z" fill="#ff7a5c"/>')}<path d="M34 14h80q8 0 8 8v82H34z" fill="#fffaf0"/><path d="M114 22v80M118 22v80" class="thin" stroke-width="1.6"/>
-      <rect x="20" y="24" width="92" height="96" rx="9" class="c"/>${shade('M20 24h13v96H29q-9 0-9-9z')}<path d="M33 26v92" class="thin"/><path d="M96 25h7q9 0 9 9v8zM96 119h7q9 0 9-9v-8z" fill="#f5b83d" class="thin"/>${shine('M42 34h16')}`,
   },
   // Bisnaga trapalhona: a tinta escorre da tampa.
   arte: {
@@ -144,23 +140,6 @@ const DESIGNS: Record<ThemeId, Design> = {
     shoes: '#6fd0cf', eyes: EYES, smile: TOOTH_SMILE, cheeks: '#c2185b',
     body: part('thump', 70, 76, `<path d="M70 124C52 122 10 92 14 52 18 18 56 12 70 36 84 12 122 18 126 52c4 40-38 70-56 72z" class="c"/>${shade('M20 80c10 26 38 42 50 44 12-2 40-18 50-44q-50 32-100 0z')}${shine('M27 50q2-14 15-18')}<g transform="rotate(38 104 40)"><rect x="90" y="34" width="28" height="12" rx="6" fill="#ffd9b0" class="thin"/><path d="M101 38v4M107 38v4" class="thin"/></g>`),
   },
-  // Urna séria: o voto entra na ranhura.
-  politica: {
-    shoes: '#e8503f', eyes: [{ x: 56, y: 72, rx: 12, ry: 12 }, { x: 84, y: 72, rx: 12, ry: 12 }], smile: '<path d="M59 94h22" fill="none"/>',
-    body: `${part('post', 70, 40, '<path d="M50 2h40v44H50z" fill="#fff"/><path d="M60 18l7 8 13-15" fill="none" stroke="#4fcf95" stroke-width="5"/>')}<path d="M22 46h96v66q0 9-9 9H31q-9 0-9-9z" class="c"/>${shade('M23 98v14q0 9 9 9h76q9 0 9-9V98q-47 18-94 0z')}<rect x="14" y="34" width="112" height="17" rx="6" fill="#fff6e4"/><path d="M46 40h48" stroke-width="6"/><path d="M52 113h36" stroke="#fff" stroke-width="5"/>`,
-  },
-  // Calculadora certinha: as teclas acendem.
-  matematica: {
-    shoes: '#ff7a45', eyes: EYES, smile: '<path d="M57 90q13 7 26 0" fill="none"/>',
-    body: `<rect x="24" y="2" width="92" height="120" rx="15" class="c"/>${shade('M25 104v4q0 14 14 14h62q14 0 14-14v-4q-45 12-90 0z')}<rect x="33" y="11" width="74" height="26" rx="6" fill="#0f3d46" class="thin"/><g stroke="#8ff0bd" stroke-width="4" fill="none"><path d="M44 24h12M50 18v12M66 19l9 10M75 19l-9 10M86 21h12M86 28h12"/></g>
-      ${['#f5b83d', '#f58a7e', '#fff', '#f5b83d'].map((c, i) => later(i * .4, part('glow', 0, 0, `<rect x="${34 + i * 19}" y="109" width="15" height="8" rx="3" fill="${c}" class="thin" stroke-width="2"/>`))).join('')}`,
-  },
-  // Microfone de palco, vaidoso.
-  celebridades: {
-    shoes: '#8a6fc4', eyes: EYES, lids: true, smile: SMIRK,
-    body: `<rect x="16" y="54" width="16" height="22" rx="6" fill="#ff7a5c"/><rect x="108" y="54" width="16" height="22" rx="6" fill="#ff7a5c"/><rect x="26" y="0" width="88" height="122" rx="40" class="c"/><path d="M52 11h36M42 21h56M37 31h66" stroke-width="5.5"/><path d="M70 2v36" stroke-width="15" stroke-linecap="butt"/><path d="M70 2v36" stroke="#fff6e4" stroke-width="7" stroke-linecap="butt"/><path d="M27 40h86v66H27z" fill="#fff6df" class="thin"/>${shade('M28 94v12h84V94q-42 14-84 0z')}<path d="M50 114h40" stroke-width="5"/>
-      ${part('glow', 0, 0, star(18, 26))}${later(.8, part('glow', 0, 0, star(125, 40)))}`,
-  },
   // Lupa desconfiada, de chapéu.
   misterios: {
     shoes: '#f5b83d', eyes: EYES, lids: true, smile: '<path d="M59 93q12-6 22 1" fill="none"/>',
@@ -170,4 +149,4 @@ const DESIGNS: Record<ThemeId, Design> = {
 };
 
 /** Desenho decorativo: o nome do tema está sempre escrito ao lado. `head`: sem braços nem pernas, para a lista de temas. */
-export const mascot = (theme: ThemeId, mood: Mood = 'ok', extra = '', head = false): string => draw(DESIGNS[theme], THEME_COLORS[theme], mood, extra, head);
+export const mascot = (theme: ThemeId | Guest, mood: Mood = 'ok', extra = '', head = false): string => draw(DESIGNS[theme], THEME_COLORS[theme], mood, extra, head);

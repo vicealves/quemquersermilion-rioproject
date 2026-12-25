@@ -14,6 +14,15 @@ export interface Recipe {
   year?: boolean;
 }
 
+/** Quantas perguntas da mesma receita pode ter o jogo. Mais do que isto e o tema parece sempre igual. */
+export const maxOf = (id: string): number => (['livro', 'quadro', 'filme'].includes(id) ? 15 : 8);
+
+/** Se uma pergunta tem o texto desta receita. O id não chega: muitas foram reescritas à mão. */
+export const madeBy = (recipe: Recipe, question: string): boolean => {
+  const [start, end] = recipe.ask.split('{x}') as [string, string];
+  return question.startsWith(start) && question.endsWith(end);
+};
+
 const ALL: readonly Difficulty[] = ['facil', 'media', 'dificil', 'expert'];
 
 const popular = (min: number) => `?i wikibase:sitelinks ?n. FILTER(?n >= ${min})`;
@@ -29,9 +38,9 @@ export const RECIPES: readonly Recipe[] = [
     where: `?i wdt:P31 wd:Q178561; wdt:P585 ?v. ${popular(45)}` },
   { id: 'simbolo', levels: ALL, theme: 'ciencia', ask: 'Qual é o símbolo químico do elemento {x}?',
     where: `?i wdt:P31 wd:Q11344; wdt:P246 ?v. ${popular(60)}` },
-  { id: 'lua', levels: ['dificil', 'expert'], theme: 'astronomia', ask: 'À volta de que planeta gira a lua {x}?',
+  { id: 'lua', levels: ['dificil', 'expert'], theme: 'ciencia', ask: 'À volta de que planeta gira a lua {x}?',
     where: `VALUES ?v { wd:Q111 wd:Q319 wd:Q193 wd:Q324 wd:Q332 } ?i wdt:P397 ?v; wdt:P31/wdt:P279* wd:Q2537. ${popular(50)}` },
-  { id: 'livro', levels: ALL, theme: 'literatura', ask: 'Quem escreveu «{x}»?',
+  { id: 'livro', levels: ALL, theme: 'lingua', ask: 'Quem escreveu «{x}»?',
     where: `?i wdt:P31 wd:Q7725634; wdt:P50 ?v. ${popular(65)}` },
   { id: 'quadro', levels: ALL, theme: 'arte', ask: 'Quem pintou «{x}»?',
     where: `?i wdt:P31 wd:Q3305213; wdt:P170 ?v. ${popular(18)}` },
@@ -45,6 +54,6 @@ export const RECIPES: readonly Recipe[] = [
     where: `?i wdt:P31 wd:Q13217644; wdt:P131 ?v. ?v wdt:P31 wd:Q3032141. ${popular(20)}` },
   { id: 'linguagem', levels: ['expert'], theme: 'tecnologia', ask: 'Quem criou a linguagem de programação {x}?',
     where: `?i wdt:P31/wdt:P279* wd:Q9143; wdt:P287 ?v. ${popular(25)}` },
-  { id: 'descobridor', levels: ['dificil', 'expert'], theme: 'invencoes', ask: 'Quem descobriu o elemento químico {x}?',
+  { id: 'descobridor', levels: ['dificil', 'expert'], theme: 'tecnologia', ask: 'Quem descobriu o elemento químico {x}?',
     where: `?i wdt:P31 wd:Q11344; wdt:P61 ?v. ?v wdt:P31 wd:Q5. ${popular(60)}` },
 ];

@@ -163,12 +163,12 @@ describe('desafio do dia e tema da semana', () => {
     expect(loadDaily(store)).toEqual({ last: 20000, correct: 7, streak: 3 });
     for (const bad of [null, 'x', '[]', '{"last":"1"}', '{"last":-3}']) expect(loadDaily(memory(bad))).toEqual(EMPTY_DAILY);
   });
-  it('o tema muda à segunda e em 22 semanas passam todos', () => {
+  it('o tema muda à segunda e em 15 semanas passam todos', () => {
     const monday = day('2026-12-21');
     expect(weekTheme(monday)).toBe(weekTheme(monday + 6));
     expect(weekTheme(monday)).not.toBe(weekTheme(monday - 1));
     expect(weekTheme(monday)).not.toBe(weekTheme(monday + 7));
-    expect(new Set(Array.from({ length: 22 }, (_, i) => weekTheme(monday + i * 7))).size).toBe(Object.keys(THEMES).length);
+    expect(new Set(Array.from({ length: 15 }, (_, i) => weekTheme(monday + i * 7))).size).toBe(Object.keys(THEMES).length);
   });
   it('o tema da semana dá experiência a dobrar', () => {
     const m = advance(reveal(advance(reveal(createMatch(QUESTIONS.filter((q) => q.category === 'arte').slice(0, 12)), true)), false));

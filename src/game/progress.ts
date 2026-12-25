@@ -1,9 +1,10 @@
-import { LADDER, THEMES } from '../config';
+import { LADDER, THEMES, themeNow } from '../config';
 import { scoreFor } from './match';
 import type { AllRecords } from './records';
 import type { Profile } from './profile';
 import type { Difficulty, Match, ThemeId } from './types';
 
+/** «temas22» é a medalha de todos os temas. O nome ficou de quando eram 22 e está guardado nos dados dos jogadores. */
 export type MedalId =
   | 'luz' | 'meio' | 'quase'
   | 'topo' | 'topo3' | 'sozinho' | 'dificil' | 'expert' | 'todas'
@@ -110,7 +111,7 @@ export const REWARDS: readonly Reward[] = [
   { part: 'extra', index: 7, medal: 'topo', how: 'Vence uma partida' },
   { part: 'extra', index: 11, medal: 'sozinho', how: 'Vence sem ajudas' },
   { part: 'scene', index: 3, medal: 'temas10', how: 'Responde a 10 temas' },
-  { part: 'extra', index: 12, medal: 'temas22', how: 'Responde a 22 temas' },
+  { part: 'extra', index: 12, medal: 'temas22', how: `Responde aos ${Object.keys(THEMES).length} temas` },
   { part: 'scene', index: 4, medal: 'todas', how: 'Vence nos 4 modos' },
   { part: 'extra', index: 13, medal: 'expert', how: 'Vence no Expert' },
 ];
@@ -187,8 +188,11 @@ export function loadProgress(getStore: () => Store = browserStore): Progress | n
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const themes: Progress['themes'] = {};
     for (const [id, t] of Object.entries((raw.themes ?? {}) as Record<string, Partial<Tally> | null>)) {
-      if (!Object.hasOwn(THEMES, id) || !count(t?.seen)) continue;
-      themes[id as ThemeId] = { seen: count(t?.seen), right: Math.min(count(t?.right), count(t?.seen)) };
+      const theme = themeNow(id);
+      const seen = count(t?.seen);
+      if (!theme || !seen) continue;
+      const before = themes[theme] ?? { seen: 0, right: 0 };
+      themes[theme] = { seen: before.seen + seen, right: before.right + Math.min(count(t?.right), seen) };
     }
     const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
     return {

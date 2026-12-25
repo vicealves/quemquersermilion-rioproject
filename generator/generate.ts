@@ -5,7 +5,7 @@ import { DIFFICULTIES, THEMES } from '../src/config.ts';
 import type { Difficulty, Level, Question, ThemeId } from '../src/game/types.ts';
 import { check, explain, invent, polish } from './ai.ts';
 import { draftsFrom } from './drafts.ts';
-import { RECIPES, type Recipe } from './recipes.ts';
+import { madeBy, maxOf, RECIPES, type Recipe } from './recipes.ts';
 import { addDrafts, FILES, read } from './store.ts';
 import { fetchFacts, type Fact } from './wikidata.ts';
 
@@ -33,13 +33,17 @@ async function factsFor(recipe: Recipe): Promise<Fact[]> {
 const seen = [...read(FILES.approved), ...read(FILES.drafts), ...read(FILES.rejected)];
 const seenIds = new Set(seen.map((q) => q.id));
 
-/** Até `perLevel` por dificuldade e nível, alternando receitas. */
-function choose(lists: Question[][]): Question[] {
+/** Quantas perguntas de cada receita já estão no jogo ou por rever. */
+const used = new Map(RECIPES.map((r) => [r.id, [...read(FILES.approved), ...read(FILES.drafts)].filter((q) => madeBy(r, q.question)).length]));
+
+/** Até `perLevel` por dificuldade e nível, alternando receitas e sem passar o limite de cada uma. */
+function choose(recipes: readonly Recipe[], lists: Question[][]): Question[] {
   const picked: Question[] = [];
+  const left = recipes.map((r) => maxOf(r.id) - (used.get(r.id) ?? 0));
   for (const difficulty of Object.keys(DIFFICULTIES) as Difficulty[])
     for (const level of [1, 2, 3] as Level[]) {
       const queues = lists.map((l) => l.filter((q) => q.difficulty === difficulty && q.level === level && !seenIds.has(q.id)));
-      for (let n = 0; n < perLevel && queues.some((q) => q.length); ) for (const queue of queues) if (n < perLevel && queue.length) { picked.push(queue.shift()!); n++; }
+      for (let n = 0; n < perLevel && queues.some((q, i) => q.length && left[i]! > 0); ) queues.forEach((queue, i) => { if (n < perLevel && queue.length && left[i]! > 0) { picked.push(queue.shift()!); left[i]!--; n++; } });
     }
   return picked;
 }
@@ -65,7 +69,7 @@ const facts = await fetchAll(RECIPES.filter((r) => themes.includes(r.theme)));
 async function run(theme: ThemeId): Promise<void> {
   const recipes = RECIPES.filter((r) => r.theme === theme);
   const lists = recipes.map((recipe) => draftsFrom(recipe, facts.get(recipe.id) ?? []));
-  let drafts = choose(lists);
+  let drafts = choose(recipes, lists);
   if (args.ia) {
     const better: Question[] = [];
     for (let i = 0; i < drafts.length; i += 15) better.push(...(await check(await polish(drafts.slice(i, i + 15)))));

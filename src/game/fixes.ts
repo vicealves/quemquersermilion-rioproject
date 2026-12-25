@@ -1,3 +1,4 @@
+import { themeNow } from '../config.ts';
 import { validateQuestions } from './questions.ts';
 import type { Question } from './types.ts';
 
@@ -11,11 +12,17 @@ export function parseFixes(text: string): Fixes {
   try {
     const raw = JSON.parse(text) as unknown;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    return Object.fromEntries(Object.entries(raw).filter(([, fix]) => fix === null || isEdit(fix)));
+    return Object.fromEntries(Object.entries(raw).map(([id, fix]) => [id, renamed(fix)]).filter(([, fix]) => fix === null || isEdit(fix)));
   } catch {
     return {};
   }
 }
+
+/** Uma correção feita antes de se juntarem temas passa para o tema de hoje. */
+const renamed = (fix: unknown): unknown => {
+  const theme = themeNow((fix as Partial<Edit> | null)?.category);
+  return theme ? { ...(fix as Edit), category: theme } : fix;
+};
 
 function isEdit(value: unknown): value is Edit {
   const e = value as Record<string, unknown> | undefined;

@@ -7,8 +7,9 @@ Jogo de perguntas para telemóvel, modo individual. TypeScript e Vite, sem frame
     npm test         # testes
     npm run build    # verifica tipos e gera dist/
 
-- `src/config.ts`: nome, patamares, dificuldade e tempo de suspense
+- `src/config.ts`: nome, patamares, dificuldade, temas e tempo de suspense. Ao juntar ou tirar um tema, o nome antigo fica em `MERGED`, porque os jogadores ainda o têm guardado
 - `src/data/questions.json`: perguntas aprovadas, as únicas que entram no jogo
+- `docs/revisao-perguntas.md`: o que mudou na revisão das perguntas, e porquê
 - `generator/`: gerador de perguntas e página de revisão (não vão para o jogo)
 - `src/game/`: regras, sem interface
 - `src/game/helps.ts`: ajudas (50:50, Público, Trocar)
@@ -79,3 +80,4 @@ A IA precisa de acesso à API da Claude: `ant auth login   # or set ANTHROPIC_AP
 A chave também pode ficar num ficheiro `.env`, que o git ignora.
 
 Um tema abre numa dificuldade quando tem 15 perguntas aprovadas: 5 de cada nível.
+O gerador não passa de 8 perguntas com o mesmo molde (15 para livros, quadros e filmes): ver `maxOf` em `generator/recipes.ts`.

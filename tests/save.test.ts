@@ -34,6 +34,15 @@ describe('conta', () => {
     expect(pack(phone).length).toBeLessThan(5000); // As regras aceitam até 20 000.
   });
 
+  it('junta os temas antigos uma só vez, também com dados da conta', () => {
+    const old = JSON.stringify({ xp: 5, themes: { ciencia: { seen: 10, right: 6 }, astronomia: { seen: 4, right: 4 }, matematica: { seen: 2, right: 9 }, nada: { seen: 3, right: 3 } } });
+    const read = unpack(JSON.stringify({ 'quiz.progress.v1': old, 'quiz.profile.v1': '{"name":"Ana","favourite":"misterios"}' }))!;
+    expect(read.progress.themes).toEqual({ ciencia: { seen: 16, right: 12 } });
+    expect(read.profile.favourite).toBe('mitologia');
+    expect(unpack(pack(read))).toEqual(read);
+    expect(merge(read, read, true).progress.themes).toEqual(read.progress.themes);
+  });
+
   it('junta sem perder nem somar duas vezes', () => {
     const joined = merge(phone, cloud, true);
     expect(joined.records.facil).toEqual({ bestScore: 500, bestCorrect: 4, played: 8, won: 0 });

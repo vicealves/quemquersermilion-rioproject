@@ -22,29 +22,32 @@ export const DIFFICULTIES: Record<Difficulty, string> = {
 };
 
 export const THEMES: Record<ThemeId, { label: string; icon: string }> = {
-  historia: { label: 'História', icon: '🏛️' },
+  portugal: { label: 'Portugal', icon: '🐓' },
   geografia: { label: 'Geografia', icon: '🌍' },
-  ciencia: { label: 'Ciência', icon: '🔬' },
+  historia: { label: 'História e Política', icon: '🏛️' },
+  ciencia: { label: 'Ciência e Espaço', icon: '🔬' },
   natureza: { label: 'Natureza e Ambiente', icon: '🌿' },
-  astronomia: { label: 'Astronomia e Espaço', icon: '🪐' },
-  literatura: { label: 'Literatura', icon: '📚' },
+  corpo: { label: 'Corpo Humano e Saúde', icon: '🫀' },
+  tecnologia: { label: 'Tecnologia e Invenções', icon: '💻' },
+  lingua: { label: 'Língua e Literatura', icon: '🔤' },
   arte: { label: 'Arte', icon: '🎨' },
   musica: { label: 'Música', icon: '🎵' },
-  cinema: { label: 'Cinema e Televisão', icon: '🎬' },
+  cinema: { label: 'Cinema e Famosos', icon: '🎬' },
   desporto: { label: 'Desporto', icon: '⚽' },
-  portugal: { label: 'Portugal', icon: '🐓' },
-  cultura: { label: 'Cultura Geral', icon: '🧠' },
-  tecnologia: { label: 'Tecnologia', icon: '💻' },
-  invencoes: { label: 'Invenções e Descobertas', icon: '💡' },
-  mitologia: { label: 'Mitologia e Lendas', icon: '🐉' },
-  lingua: { label: 'Língua e Palavras', icon: '🔤' },
   comida: { label: 'Comida e Gastronomia', icon: '🍲' },
-  corpo: { label: 'Corpo Humano e Saúde', icon: '🫀' },
-  politica: { label: 'Política e Sociedade', icon: '🗳️' },
-  matematica: { label: 'Matemática e Lógica', icon: '🧮' },
-  celebridades: { label: 'Celebridades', icon: '🌟' },
-  misterios: { label: 'Mistérios e Curiosidades', icon: '🕵️' },
+  mitologia: { label: 'Mitos e Mistérios', icon: '🐉' },
+  cultura: { label: 'Cultura Geral', icon: '🧠' },
 };
+
+/** Temas que se juntaram a outros. Os dados guardados antes disso ainda trazem estes nomes. */
+const MERGED: Readonly<Record<string, ThemeId>> = {
+  politica: 'historia', astronomia: 'ciencia', matematica: 'ciencia', invencoes: 'tecnologia',
+  literatura: 'lingua', celebridades: 'cinema', misterios: 'mitologia',
+};
+
+/** O tema de hoje para um nome guardado, ou null se não existir. */
+export const themeNow = (id: unknown): ThemeId | null =>
+  typeof id !== 'string' ? null : Object.hasOwn(THEMES, id) ? (id as ThemeId) : Object.hasOwn(MERGED, id) ? MERGED[id]! : null;
 
 /** Partida que mistura todos os temas. */
 export const RANDOM_THEME = { label: 'Completamente Aleatório', icon: '🎲' };

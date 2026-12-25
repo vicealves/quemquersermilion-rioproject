@@ -1,4 +1,4 @@
-import { THEMES } from '../config';
+import { themeNow } from '../config';
 import type { ThemeId } from './types';
 
 /** Vai para a conta do jogador: não juntar aqui email, idade ou outros dados pessoais. */
@@ -62,7 +62,7 @@ export function loadProfile(getStore: () => Store = browserStore): Profile {
       color: typeof color === 'number' && COLORS[color] ? color : 0,
       extra: typeof raw.extra === 'number' && ACCESSORIES[raw.extra] ? raw.extra : 0,
       scene: typeof raw.scene === 'number' && SCENES[raw.scene] ? raw.scene : 0,
-      favourite: typeof raw.favourite === 'string' && Object.hasOwn(THEMES, raw.favourite) ? (raw.favourite as ThemeId) : null,
+      favourite: themeNow(raw.favourite),
     };
   } catch {
     return EMPTY_PROFILE;

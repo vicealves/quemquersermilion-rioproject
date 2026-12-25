@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { APP_NAME, APP_VERSION, DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
+import { APP_NAME, APP_VERSION, DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES, themeNow } from '../src/config';
+import { madeBy, maxOf, RECIPES } from '../generator/recipes';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
@@ -73,6 +74,21 @@ describe('perguntas', () => {
       expect(m.questions).toHaveLength(LEVEL_PLAN.length);
       expect(applyHelp(m, 'trocar', pool).questions[0]!.id).not.toBe(m.questions[0]!.id);
     }
+  });
+  it('não há duas perguntas com o mesmo texto', () => {
+    const text = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const seen = QUESTIONS.map((q) => text(q.question));
+    expect(seen.filter((t, i) => seen.indexOf(t) !== i)).toEqual([]);
+  });
+  it('nenhuma receita do gerador enche um tema', () => {
+    for (const r of RECIPES) expect(QUESTIONS.filter((q) => madeBy(r, q.question)).length, r.id).toBeLessThanOrEqual(maxOf(r.id));
+  });
+  it('são 15 temas, e os que se juntaram ainda são reconhecidos', () => {
+    expect(Object.keys(THEMES)).toHaveLength(15);
+    const old = ['historia', 'geografia', 'ciencia', 'natureza', 'astronomia', 'literatura', 'arte', 'musica', 'cinema', 'desporto', 'portugal', 'cultura', 'tecnologia', 'invencoes', 'mitologia', 'lingua', 'comida', 'corpo', 'politica', 'matematica', 'celebridades', 'misterios'];
+    for (const id of old) expect(Object.keys(THEMES), id).toContain(themeNow(id));
+    expect([themeNow('politica'), themeNow('arte')]).toEqual(['historia', 'arte']);
+    for (const bad of ['nada', 'toString', '', null, 5]) expect(themeNow(bad)).toBeNull();
   });
   it('falha claramente quando faltam perguntas', () =>
     expect(() => pickQuestions(QUESTIONS.slice(0, 5), 'facil', LEVEL_PLAN)).toThrow(NotEnoughQuestionsError));
@@ -149,6 +165,8 @@ describe('perfil', () => {
     expect(loadProfile(store)).toEqual(p);
     data = '{"name":5,"icon":99,"color":-1,"favourite":"toString"}';
     expect(loadProfile(store)).toEqual(EMPTY_PROFILE);
+    data = '{"name":"Zé","favourite":"literatura"}'; // tema que se juntou a outro
+    expect(loadProfile(store).favourite).toBe('lingua');
     data = '{"name":"Zé","avatar":4}'; // formato antigo
     expect(loadProfile(store)).toEqual({ ...EMPTY_PROFILE, name: 'Zé', color: 4 });
   });
@@ -238,7 +256,8 @@ describe('progresso', () => {
     expect(at(0, { right: 999 })).toContain('certas1000');
     const themes = (n: number, t = { seen: 1, right: 0 }) => Object.fromEntries((Object.keys(THEMES) as ThemeId[]).slice(0, n).map((id) => [id, t]));
     expect(at(0, { themes: themes(10) })).toContain('temas10');
-    expect(at(0, { themes: themes(22) })).toContain('temas22');
+    expect(at(0, { themes: themes(14) })).not.toContain('temas22');
+    expect(at(0, { themes: themes(15) })).toContain('temas22');
     expect(at(0, { themes: themes(1, { seen: 40, right: 36 }) })).toContain('mestre');
     expect(at(0, { themes: themes(1, { seen: 20, right: 20 }) })).not.toContain('mestre');
   });
@@ -285,7 +304,7 @@ describe('roda dos temas', () => {
   const all = Object.keys(THEMES) as ThemeId[];
   it('chega a todos os temas, com a mesma sorte, e não repete os que se evitam', () => {
     const hits = new Map<ThemeId, number>();
-    for (let i = 0; i < 2200; i++) { const t = drawTheme(all, [], () => (i + 0.5) / 2200); hits.set(t, (hits.get(t) ?? 0) + 1); }
+    for (let i = 0; i < all.length * 100; i++) { const t = drawTheme(all, [], () => (i + 0.5) / (all.length * 100)); hits.set(t, (hits.get(t) ?? 0) + 1); }
     expect([...hits.values()]).toEqual(all.map(() => 100));
     for (let i = 0; i < 100; i++) expect(['arte', 'musica']).not.toContain(drawTheme(all, ['arte', 'musica', null], () => i / 100));
     expect(drawTheme(['arte'], ['arte'])).toBe('arte');

@@ -21,6 +21,9 @@ describe('correções da administração', () => {
     for (const fix of broken) expect(parseFixes(JSON.stringify({ [a.id]: fix }))).toEqual({});
     expect(parseFixes(JSON.stringify({ [a.id]: edit, [b.id]: null }))).toEqual({ [a.id]: edit, [b.id]: null });
   });
+  it('uma correção com um tema antigo passa para o tema de hoje', () => {
+    expect(parseFixes(JSON.stringify({ [a.id]: { ...edit, category: 'politica' } }))).toEqual({ [a.id]: { ...edit, category: 'historia' } });
+  });
   it('esquece as que o jogo publicado já tem', () => {
     const fixes: Fixes = { [a.id]: edit, [b.id]: null, [c.id]: editOf(c), 'ja-nao-existe': null };
     expect(pruneFixes(QUESTIONS, fixes)).toEqual({ [a.id]: edit, [b.id]: null });
