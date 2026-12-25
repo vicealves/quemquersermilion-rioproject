@@ -51,6 +51,32 @@ export function accountBox(a: AccountState): string {
   return `<section class="account-box"><h2>Conta</h2><div>${body}</div></section>`;
 }
 
+const INVITE_KEY = 'quiz.invite.v1';
+/** Depois de «Agora não», o convite só volta passados estes dias. */
+const INVITE_EVERY = 7;
+
+/** Convite para criar conta, ao abrir o jogo. `day`: o dia de hoje. */
+export function openInvite(root: HTMLElement, day: number): void {
+  try {
+    const last = Number(localStorage.getItem(INVITE_KEY) ?? NaN);
+    if (day - last < INVITE_EVERY) return;
+    localStorage.setItem(INVITE_KEY, String(day));
+  } catch {
+    return; // Sem armazenamento apareceria sempre.
+  }
+  const box = document.createElement('dialog');
+  box.className = 'invite';
+  box.setAttribute('aria-labelledby', 'invite-title');
+  box.innerHTML = `${mascot('tecnologia', 'happy', 'wave')}<h2 id="invite-title">Guarda o teu progresso</h2>
+    <p>Com uma conta grátis, não perdes nível, conquistas nem recordes se trocares de telemóvel.</p>
+    <button class="btn" data-action="account" data-mode="criar">Criar conta</button>
+    <button class="btn quiet" data-action="account" data-mode="entrar">Já tenho conta</button>
+    <button class="btn quiet" data-action="invite-close">Agora não</button>`;
+  box.addEventListener('close', () => box.remove());
+  root.append(box);
+  box.showModal();
+}
+
 const ERRORS: Record<string, string> = {
   'auth/email-already-in-use': 'Já existe uma conta com este email. Toca em «Já tenho conta».',
   'auth/invalid-email': 'Este email não parece certo. Vê se falta alguma letra.',

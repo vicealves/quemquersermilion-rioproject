@@ -15,7 +15,7 @@ import { addResult, EMPTY_RECORDS, loadRecords, saveRecords, type AllRecords } f
 import type { Difficulty, Help, Match, Question, ThemeId } from './game/types';
 import type { Game } from './game/save';
 import { createAccount } from './account';
-import { accountError, accountView, type AccountMode } from './ui/account-view';
+import { accountError, accountView, openInvite, type AccountMode } from './ui/account-view';
 import { openLegal, type LegalId } from './ui/legal';
 import { avatar } from './ui/avatars';
 import { feedbackText, sendFeedback } from './ui/feedback';
@@ -530,7 +530,7 @@ app.addEventListener('click', (event) => {
   else if (action === 'account') openAccount(button.dataset.mode as AccountMode);
   else if (action === 'google') withGoogle();
   else if (action === 'legal') openLegal(app, button.dataset.doc as LegalId);
-  else if (action === 'legal-close') button.closest('dialog')!.close();
+  else if (action === 'invite-close' || action === 'legal-close') button.closest('dialog')!.close();
   else if (action === 'forgot') void forgot();
   else if (action === 'logout') void logout();
   else if (action === 'erase') app.querySelector<HTMLDialogElement>('#erase')?.showModal();
@@ -576,6 +576,7 @@ app.addEventListener('submit', (event) => {
 startMotion();
 startSound();
 goHome();
+if (account.state.status === 'fora') openInvite(app, today());
 void account.start();
 window.addEventListener('online', () => (account.state.status === 'espera' ? void account.start() : account.sync()));
 let hiddenAt = 0;
