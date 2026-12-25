@@ -410,3 +410,5 @@ footer.legal-links { margin-top: auto; } .tab-jogar footer.legal-links { margin:
 /* Convite para criar conta, ao abrir o jogo. */
 .invite { text-align: center; max-height: calc(100dvh - 1.5rem); overflow-y: auto; } .invite .mascot { height: clamp(4.5rem, 16dvh, 8rem); width: auto; margin: auto; } .invite .btn.quiet { min-height: 2.75rem; padding-block: .3rem; font-size: 1.05rem; } .invite .btn + .btn + .btn { color: var(--soft); margin-top: -.5rem; }
 @media (max-height: 500px) { .invite { width: min(30rem, calc(100% - 2rem)); } .invite .mascot { display: none; } .invite[open] { grid-template-columns: 1fr 1fr; } .invite > :not(.quiet) { grid-column: 1 / -1; } .invite .btn + .btn + .btn { margin-top: 0; } }
+
+.note a { color: inherit; }

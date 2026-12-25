@@ -36,7 +36,8 @@ export function accountView(mode: AccountMode): string {
       ${fresh ? '' : '<button class="btn quiet" type="button" data-action="forgot">Esqueci-me da palavra-passe</button>'}
       <button class="btn quiet" type="button" data-action="account" data-mode="${fresh ? 'entrar' : 'criar'}">${fresh ? 'Já tenho conta' : 'Ainda não tenho conta'}</button>
     </form>
-    <p class="note">Guardamos o teu email, o nome e o boneco que escolheste e os teus resultados. Os outros jogadores não veem nada disto. Podes eliminar a conta no Perfil.</p>${fresh ? '' : legalFooter()}</main>`;
+    <p class="note">Guardamos o teu email, o nome e o boneco que escolheste e os teus resultados. Os outros jogadores não veem nada disto. Podes eliminar a conta no Perfil.</p>
+    <p class="note">Protegido pelo reCAPTCHA. Aplicam-se a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidade</a> e os <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Termos</a> da Google.</p>${fresh ? '' : legalFooter()}</main>`;
 }
 
 /** No Perfil: convite para criar conta, ou a sessão atual. */

@@ -17,9 +17,10 @@ const app = initializeApp({
 // No site publicado, o Firebase não escreve na consola do browser.
 if (!import.meta.env.DEV) setLogLevel('silent');
 
-/** Chave pública do reCAPTCHA Enterprise. Vazia: o App Check está desligado e nada vai para o reCAPTCHA. Ver «Segurança» no README. */
-const APP_CHECK_KEY: string = '';
-if (APP_CHECK_KEY) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true });
+/** App Check: prova ao Firebase que o pedido vem do jogo e não de um bot. A chave do reCAPTCHA Enterprise é pública e só serve nos domínios do site. */
+if (!import.meta.env.DEV) {
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LeSdVAuAAAAAPBUydPadINK_cxEOyAE6_8picsg'), isTokenAutoRefreshEnabled: true });
+}
 
 /** A sessão fica guardada no browser (IndexedDB) e sobrevive a refrescar e a fechar. */
 export const auth = getAuth(app);
