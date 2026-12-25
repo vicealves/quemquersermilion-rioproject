@@ -23,7 +23,7 @@ export function accountView(mode: AccountMode): string {
     <div class="set">${SPOT}<div class="lone">${mascot('tecnologia', 'ok', 'wave')}<i></i></div></div>
     <h1 tabindex="-1">${fresh ? 'Cria a tua conta' : 'Entra na tua conta'}</h1>
     <p>${fresh ? 'O teu progresso fica guardado, mesmo que troques de telemóvel.' : 'Vamos buscar o teu progresso.'}</p>
-    ${fresh ? `<div class="accept"><label><input id="accept" type="checkbox" form="account" required aria-describedby="accept-error"/><i></i><span>Li e aceito os Termos e Condições e a Política de Privacidade.</span></label>
+    ${fresh ? `<div class="accept"><label><input id="accept" type="checkbox" form="account" required aria-describedby="accept-error"/><i></i><span>Tenho 13 anos ou mais, ou autorização dos meus pais. Li e aceito os Termos e Condições e a Política de Privacidade.</span></label>
       <div class="legal-links">${legalLinks()}</div><p class="error" id="accept-error" role="alert"></p></div>` : ''}
     <button class="btn with-google" data-action="google">${GOOGLE}Continuar com o Google</button>
     <p class="or">ou com email</p>
@@ -62,7 +62,7 @@ const ERRORS: Record<string, string> = {
   'auth/wrong-password': 'O email ou a palavra-passe não estão certos.',
   'auth/user-not-found': 'O email ou a palavra-passe não estão certos.',
   'auth/user-disabled': 'Esta conta foi desativada.',
-  'conta/nova': 'Ainda não tens conta. Aceita os termos e toca outra vez em «Continuar com o Google».',
+  'conta/nova': 'Ainda não tens conta. Marca a caixa e toca outra vez em «Continuar com o Google».',
   'auth/user-mismatch': 'Escolhe a mesma conta Google com que entraste.',
   'auth/too-many-requests': 'Muitas tentativas seguidas. Espera uns minutos.',
   'auth/network-request-failed': 'Sem ligação à internet. Tenta outra vez.',

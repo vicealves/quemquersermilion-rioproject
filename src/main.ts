@@ -415,7 +415,7 @@ async function entering(how: () => Promise<boolean>): Promise<void> {
 function accepted(): boolean {
   const box = app.querySelector<HTMLInputElement>('#accept');
   if (!box) return true;
-  app.querySelector('#accept-error')!.textContent = box.checked ? '' : 'Para criar conta, tens de aceitar os termos e a política.';
+  app.querySelector('#accept-error')!.textContent = box.checked ? '' : 'Para criar conta, tens de confirmar a idade e aceitar os termos e a política.';
   box.setAttribute('aria-invalid', String(!box.checked));
   if (!box.checked) box.focus();
   return box.checked;
