@@ -1,4 +1,5 @@
-import { THEMES } from '../config';
+import { LADDER, THEMES } from '../config';
+import { scoreFor } from './match';
 import type { AllRecords } from './records';
 import type { Profile } from './profile';
 import type { Difficulty, Match, ThemeId } from './types';
@@ -14,9 +15,10 @@ export interface Tally {
   right: number;
 }
 
-/** Guardado só no dispositivo. */
 export interface Progress {
   xp: number;
+  /** Pontos fictícios somados em todas as partidas. O Competitivo tem pontos próprios. */
+  points: number;
   /** Respostas certas em todas as partidas acabadas. */
   right: number;
   themes: Partial<Record<ThemeId, Tally>>;
@@ -25,7 +27,7 @@ export interface Progress {
   kept: readonly string[];
 }
 
-export const EMPTY_PROGRESS: Progress = { xp: 0, right: 0, themes: {}, medals: [], kept: [] };
+export const EMPTY_PROGRESS: Progress = { xp: 0, points: 0, right: 0, themes: {}, medals: [], kept: [] };
 const KEY = 'quiz.progress.v1';
 
 export const XP_RIGHT: Record<Difficulty, number> = { facil: 10, media: 15, dificil: 20, expert: 30 };
@@ -137,18 +139,18 @@ export interface Gains {
   rewards: Reward[];
 }
 
-/** Só para partidas acabadas. `records` já com esta partida incluída. */
-export function addMatch(p: Progress, records: AllRecords, match: Match): { progress: Progress; gains: Gains } {
-  if (match.phase !== 'won' && match.phase !== 'lost') throw new Error('A partida ainda não acabou.');
+/** Só para partidas acabadas. `records` já com esta partida incluída. As certas do tema `double` valem a dobrar. */
+export function addMatch(p: Progress, records: AllRecords, match: Match, double: ThemeId | null = null): { progress: Progress; gains: Gains } {
+  if (!['won', 'lost', 'done'].includes(match.phase)) throw new Error('A partida ainda não acabou.');
   const themes = { ...p.themes };
   let xp = match.phase === 'won' ? XP_WIN : 0;
   match.questions.slice(0, match.index + 1).forEach((q, i) => {
-    const right = i < match.correctCount;
+    const right = match.results[i] === true;
     const t = themes[q.category] ?? { seen: 0, right: 0 };
     themes[q.category] = { seen: t.seen + 1, right: t.right + (right ? 1 : 0) };
-    if (right) xp += XP_RIGHT[q.difficulty];
+    if (right) xp += XP_RIGHT[q.difficulty] * (q.category === double ? 2 : 1);
   });
-  const progress = withMedals({ progress: { ...p, xp: p.xp + xp, right: p.right + match.correctCount, themes }, records, match });
+  const progress = withMedals({ progress: { ...p, xp: p.xp + xp, points: p.points + (match.phase === 'done' ? 0 : scoreFor(match.correctCount, LADDER)), right: p.right + match.correctCount, themes }, records, match });
   return {
     progress,
     gains: {
@@ -191,6 +193,7 @@ export function loadProgress(getStore: () => Store = browserStore): Progress | n
     const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
     return {
       xp: count(raw.xp),
+      points: count(raw.points),
       right: count(raw.right),
       themes,
       medals: MEDALS.map((m) => m.id).filter((id) => list(raw.medals).includes(id)),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
+import { APP_NAME, APP_VERSION, DIFFICULTIES, LADDER, LEVEL_PLAN, THEMES } from '../src/config';
 import { QUESTIONS } from '../src/data/questions';
 import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAnswer } from '../src/game/match';
 import { applyHelp } from '../src/game/helps';
@@ -10,6 +10,7 @@ import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/
 import { addMatch, EMPTY_PROGRESS, fromRecords, levelOf, loadProgress, lockOf, MEDALS, nextReward, REWARDS, saveProgress, titleOf, xpFor, type MedalId, type Progress } from '../src/game/progress';
 import type { AllRecords } from '../src/game/records';
 import type { Difficulty, Match, ThemeId } from '../src/game/types';
+import { feedbackText } from '../src/ui/feedback';
 import { mascot } from '../src/ui/mascots';
 import { readMotion } from '../src/ui/motion';
 import { audible, DEFAULT_SOUND, loadSound, saveSound, setSound, toggleMute } from '../src/ui/sound';
@@ -273,7 +274,7 @@ describe('progresso', () => {
     expect(saveProgress(progress, store)).toBe(true);
     expect(loadProgress(store)).toEqual(progress);
     data = '{"xp":-5,"right":"x","themes":{"arte":{"seen":2,"right":9},"toString":{"seen":1},"musica":null},"medals":["luz","falsa"],"kept":"icon:8"}';
-    expect(loadProgress(store)).toEqual({ xp: 0, right: 0, themes: { arte: { seen: 2, right: 2 } }, medals: ['luz'], kept: [] });
+    expect(loadProgress(store)).toEqual({ xp: 0, points: 0, right: 0, themes: { arte: { seen: 2, right: 2 } }, medals: ['luz'], kept: [] });
     data = '{mau';
     expect(loadProgress(store)).toBeNull();
     expect(saveProgress(progress, () => { throw new Error('bloqueado'); })).toBe(false);
@@ -325,4 +326,15 @@ describe('som', () => {
 
 describe('animações', () => {
   it('só a escolha do jogador passa à frente do sistema', () => expect(['sim', 'nao', null, 'lixo'].map(readMotion)).toEqual([true, false, null, null]));
+});
+
+describe('opinião', () => {
+  const info = { agent: 'Chrome no Android', screen: '390 x 844', theme: null };
+  it('leva a versão, o aparelho e a última pergunta', () => {
+    const match = play(play(fresh('dificil'), true), false);
+    const text = feedbackText({ ...info, match });
+    for (const part of [APP_NAME, APP_VERSION, info.agent, info.screen, DIFFICULTIES.dificil, '1 de 12 certas', currentQuestion(match).question]) expect(text).toContain(part);
+    expect(feedbackText({ ...info, match, theme: 'arte' })).toContain(THEMES.arte.label);
+  });
+  it('funciona sem partida', () => expect(feedbackText({ ...info, match: null })).not.toMatch(/Partida|Última pergunta|undefined/));
 });

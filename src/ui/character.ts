@@ -22,12 +22,12 @@ export interface Design {
 
 export const shine = (d: string) => `<path class="shine" d="${d}"/>`;
 export const shade = (d: string) => `<path class="shade" d="${d}"/>`;
-export const OPEN_SMILE = '<path d="M55 86q15 5 30 0 0 17-15 17T55 86z" fill="#6d0f3d"/><path d="M58 88q12 3 24 0l-1 5q-11 2-22 0z" fill="#fff" stroke="none"/><path d="M62 99q8-6 16 0-8 6-16 0z" fill="#ff6f91" stroke="none"/>';
+export const OPEN_SMILE = '<path d="M55 86q15 5 30 0 0 17-15 17T55 86z" fill="#6d0f3d"/><path d="M58 88q12 3 24 0l-1 5q-11 2-22 0z" fill="#fff" stroke="none"/><path d="M62 99q8-6 16 0-8 6-16 0z" fill="#f58a7e" stroke="none"/>';
 export const TOOTH_SMILE = '<path d="M56 89q14 11 28 0" fill="none"/><path d="M66 94h9v6q-4.5 2-9 0z" fill="#fff" class="thin"/>';
 export const SMIRK = '<path d="M57 90q17 9 27-5" fill="none"/><path d="M82 82q4 1 5 5" fill="none" class="thin"/>';
 
 const MOUTHS: Record<Exclude<Mood, 'ok'>, string> = {
-  happy: '<path d="M51 82q19 6 38 0 1 25-19 25T51 82z" fill="#6d0f3d"/><path d="M54 84q16 4 32 0l-1 6q-15 3-30 0z" fill="#fff" stroke="none"/><path d="M60 101q10-9 20 0-10 9-20 0z" fill="#ff6f91" stroke="none"/>',
+  happy: '<path d="M51 82q19 6 38 0 1 25-19 25T51 82z" fill="#6d0f3d"/><path d="M54 84q16 4 32 0l-1 6q-15 3-30 0z" fill="#fff" stroke="none"/><path d="M60 101q10-9 20 0-10 9-20 0z" fill="#f58a7e" stroke="none"/>',
   nervous: '<rect x="56" y="86" width="28" height="12" rx="5" fill="#fff"/><path d="M63 86v12M70 86v12M77 86v12M56 92h28" class="thin" stroke-width="2"/>',
   sad: '<path d="M58 98q12-13 24 0" fill="none"/>',
 };

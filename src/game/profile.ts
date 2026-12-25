@@ -1,7 +1,7 @@
 import { THEMES } from '../config';
 import type { ThemeId } from './types';
 
-/** Guardado só no dispositivo. Não pedir email, idade ou outros dados pessoais. */
+/** Com conta, qualquer jogador com sessão o pode ler: não juntar aqui email, idade ou outros dados pessoais. */
 export interface Profile {
   name: string;
   icon: number;

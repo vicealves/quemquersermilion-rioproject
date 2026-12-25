@@ -1,8 +1,8 @@
-import { DIFFICULTIES, LADDER, THEMES } from '../config';
+import { APP_NAME, DIFFICULTIES, LADDER, THEMES } from '../config';
 import type { Difficulty, ThemeId } from '../game/types';
 import { mascot, THEME_COLORS } from './mascots';
 import { motionOn } from './motion';
-import { ICONS, soundButton, SPOT } from './parts';
+import { esc, ICONS, soundButton } from './parts';
 
 /** O tambor: as placas dos temas à volta de um cilindro deitado. Só uma fica de frente. */
 export interface WheelState {
@@ -20,12 +20,21 @@ const SPIN_MS = 3800;
 /** Com poucos temas, repetem-se para o tambor não ficar com buracos. */
 const platesOf = (themes: readonly ThemeId[]) => Array.from({ length: Math.ceil(14 / themes.length) || 1 }, () => themes).flat();
 
+/** Lâmpadas ao longo do arco do letreiro, em percentagem da caixa. */
+const BULBS = Array.from({ length: 11 }, (_, i) => {
+  const a = Math.PI * (1 - i / 10);
+  return `<i style="--i:${i};left:${(50 + 46.5 * Math.cos(a)).toFixed(1)}%;top:${(94 - 85 * Math.sin(a)).toFixed(1)}%"></i>`;
+}).join('');
+/** Atalho para quem toca nela. O teclado e os leitores de ecrã usam o botão Girar. */
+const LEVER = '<button class="lever" data-action="lever" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 44 128"><path class="stick" d="M20 97V22"/><rect x="-6" y="80" width="34" height="34" rx="9"/><circle class="knob-ball" cx="20" cy="18" r="13"/></svg></button>';
+const ARROW = '<svg class="arrow" viewBox="0 0 24 32"><path d="M3 4l17 12L3 28z"/></svg>';
+
 export function wheelView({ mode, themes, front, spins }: WheelState): string {
   const plates = platesOf(themes);
   const step = 360 / plates.length;
-  return `<main class="wheel studio lights"><header><button class="quit" data-action="setup" aria-label="Voltar">${ICONS.back}</button><h1 tabindex="-1">Roda dos temas</h1>${soundButton()}</header>
-    <div class="drum" aria-hidden="true">${SPOT}<div class="window"><div class="reel" style="--step:${step}deg;--r:${(0.5 / Math.tan(Math.PI / plates.length)).toFixed(3)};--a:${-plates.indexOf(front) * step}deg">${plates.map((id, i) =>
-      `<div class="slot" data-id="${id}" style="--i:${i};--c:${THEME_COLORS[id]}">${mascot(id, 'ok', '', true)}<span>${THEMES[id].label}</span></div>`).join('')}</div></div></div>
+  return `<main class="wheel studio lights"><header><button class="quit" data-action="setup" aria-label="Voltar">${ICONS.back}</button>${soundButton()}</header>
+    <div class="fair"><div class="sign"><div class="bulbs" aria-hidden="true">${BULBS}</div><h1 tabindex="-1">Roda dos temas</h1></div><div class="cabinet" aria-hidden="true">${ARROW}${ARROW}<div class="window"><div class="reel" style="--step:${step}deg;--r:${(0.5 / Math.tan(Math.PI / plates.length)).toFixed(3)};--a:${-plates.indexOf(front) * step}deg">${plates.map((id, i) =>
+      `<div class="slot" data-id="${id}" style="--i:${i};--c:${THEME_COLORS[id]}">${mascot(id, 'ok', '', true)}<span>${THEMES[id].label}</span></div>`).join('')}</div></div></div><p class="base" aria-hidden="true">${esc(APP_NAME)}</p>${LEVER}</div>
     <div class="drawn">${drawnText(spins ? front : null, mode)}</div><div class="spin-buttons">${spinButtons(spins)}</div></main>`;
 }
 

@@ -1,7 +1,10 @@
 import type { Difficulty, Level, ThemeId } from './game/types';
 
-/** Nome provisório. Mudar aqui muda em toda a aplicação. */
-export const APP_NAME = 'Quem quer ser milionário';
+/** Nome provisório. Mudar aqui, e no título do index.html, muda em toda a aplicação. */
+export const APP_NAME = 'Debaixo da Língua';
+
+/** Vai no texto da opinião. Subir a cada versão que se entrega a quem testa. */
+export const APP_VERSION = 'beta 1';
 
 /** Pontos fictícios de cada patamar, do primeiro ao último. */
 export const LADDER: readonly number[] = [

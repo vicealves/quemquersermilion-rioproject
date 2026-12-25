@@ -21,13 +21,19 @@ export interface Question {
 
 export type Help = 'metade' | 'publico' | 'trocar';
 
-/** question → submitted → revealed → question | won | lost */
-export type Phase = 'question' | 'submitted' | 'revealed' | 'won' | 'lost';
+/** question → submitted → revealed → question | won | lost. «done» é o fim de uma partida competitiva. */
+export type Phase = 'question' | 'submitted' | 'revealed' | 'won' | 'lost' | 'done';
 
 export interface Match {
   readonly questions: readonly Question[];
   readonly index: number;
   readonly correctCount: number;
+  /** Certa ou errada, por pergunta já revelada. */
+  readonly results: readonly boolean[];
+  /** Competitivo: um erro não acaba a partida. */
+  readonly ranked: boolean;
+  /** Já usou uma ajuda na pergunta atual. */
+  readonly helped: boolean;
   readonly selected: number | null;
   readonly phase: Phase;
   readonly usedHelps: readonly Help[];

@@ -14,7 +14,7 @@ export function applyHelp(
   match: Match, help: Help, pool: readonly Question[], random: () => number = Math.random,
 ): Match {
   if (!canUse(match, help)) return match;
-  const used = { ...match, usedHelps: [...match.usedHelps, help] };
+  const used = { ...match, helped: true, usedHelps: [...match.usedHelps, help] };
   if (help === 'metade') return { ...used, hidden: twoWrong(match, random) };
   if (help === 'publico') return { ...used, poll: crowdPoll(match, random) };
   const taken = new Set(match.questions.map((q) => q.id));

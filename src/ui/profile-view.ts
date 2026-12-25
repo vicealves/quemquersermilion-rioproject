@@ -3,6 +3,8 @@ import { ACCESSORIES, CHARACTERS, COLORS, NAME_MAX, SCENES, type Profile } from 
 import { levelOf, lockOf, MAX_LEVEL, MEDALS, nextReward, titleOf, xpFor, type Gains, type MedalId, type Part, type Progress, type Reward } from '../game/progress';
 import type { AllRecords } from '../game/records';
 import type { ThemeId } from '../game/types';
+import { totalPoints } from '../game/save';
+import { accountBox, type AccountState } from './account-view';
 import { avatar, avatarHead, type Look } from './avatars';
 import { currentLook, LOOKS } from './look';
 import { mascot } from './mascots';
@@ -38,12 +40,11 @@ function switchBox(): string {
     `<label><span>${label}</span><input type="checkbox" role="switch" name="${name}" value="${value}" ${on ? 'checked' : ''}/><i></i></label>`).join('')}</div></fieldset>`;
 }
 
-const optionsBox = () => `${switchBox()}<fieldset class="look"><legend>Aparência</legend><div class="modes three">${Object.entries(LOOKS).map(([id, label]) =>
-  `<label><input type="radio" name="look" value="${id}" ${id === currentLook() ? 'checked' : ''}/>${label}</label>`).join('')}</div></fieldset>
-  <p class="note">O perfil fica apenas neste dispositivo.</p>`;
+const optionsBox = (account: AccountState) => `${accountBox(account)}${switchBox()}<fieldset class="look"><legend>Aparência</legend><div class="modes three">${Object.entries(LOOKS).map(([id, label]) =>
+  `<label><input type="radio" name="look" value="${id}" ${id === currentLook() ? 'checked' : ''}/>${label}</label>`).join('')}</div></fieldset>`;
 
-function editor(p: Profile, progress: Progress): string {
-  return `<h1 tabindex="-1">${p.name ? 'Muda o teu concorrente' : 'Cria o teu concorrente'}</h1>
+function editor(p: Profile, progress: Progress, account: AccountState, notice: string): string {
+  return `${notice ? `<p class="saved" role="status">${notice}</p>` : ''}<h1 tabindex="-1">${p.name ? 'Muda o teu concorrente' : 'Cria o teu concorrente'}</h1>${!p.name && account.status === 'fora' ? '<button class="btn quiet slim" data-action="account" data-mode="entrar">Já tens conta? Entra</button>' : ''}
     <form id="profile" class="profile" style="--c:${COLORS[p.color]!.color}" novalidate>
       <div class="booth studio"><div class="set"><div id="scene">${scene(p.scene)}</div>${SPOT}<div class="lone"><div id="preview">${avatar(p, 'ok', 'wave')}</div><i></i></div></div>
         <p class="plate" id="plate">${esc(p.name || 'O teu nome')}</p><button class="dice" type="button" data-action="random">${ICONS.dado}<span>Surpresa</span></button></div>
@@ -91,13 +92,13 @@ const medalArt = (id: MedalId, won: boolean) => `<i class="medal ${won ? '' : 'o
 
 const rewardName = (r: Reward) => (r.part === 'scene' ? 'Cenário: ' : '') + NAMES[r.part][r.index]!;
 
-function summary(p: Profile, records: AllRecords, progress: Progress): string {
+function summary(p: Profile, records: AllRecords, progress: Progress, account: AccountState): string {
   const all = Object.values(records);
   const stats: [string, string][] = [['Partidas', pts(all.reduce((n, r) => n + r.played, 0))], ['Vitórias', pts(all.reduce((n, r) => n + r.won, 0))], ['Recorde', pts(Math.max(...all.map((r) => r.bestScore)))]];
   const next = nextReward(progress);
-  return `<dl class="stats">${stats.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl>
+  return `<dl class="stats">${stats.map(([k, n]) => `<div><dt>${k}</dt><dd>${n}</dd></div>`).join('')}</dl><p class="count"><strong>${pts(totalPoints({ progress, records }))}</strong> pontos somados</p>
     ${next ? `<div class="prize">${partArt(next.part, next.index, p, false)}<p>Próximo prémio<strong>${rewardName(next)}</strong>${next.how}</p></div>` : '<p class="prize done">Já tens todos os prémios.</p>'}
-    <button class="btn" data-action="edit">Mudar o concorrente</button>${optionsBox()}`;
+    <button class="btn" data-action="edit">Mudar o concorrente</button>${optionsBox(account)}`;
 }
 
 function medals(records: AllRecords, progress: Progress): string {
@@ -132,9 +133,9 @@ function themes(p: Profile, progress: Progress): string {
 
 const SECTIONS = { resumo: 'Resumo', medalhas: 'Conquistas', temas: 'Temas' };
 
-function playerCard(p: Profile, records: AllRecords, progress: Progress, notice: string): string {
+function playerCard(p: Profile, records: AllRecords, progress: Progress, account: AccountState, notice: string): string {
   const level = levelOf(progress.xp);
-  const body = { resumo: summary(p, records, progress), medalhas: medals(records, progress), temas: themes(p, progress) };
+  const body = { resumo: summary(p, records, progress, account), medalhas: medals(records, progress), temas: themes(p, progress) };
   return `<section class="card studio"><div class="set">${scene(p.scene)}${SPOT}<div class="lone">${avatar(p, notice ? 'happy' : 'ok', 'wave')}<i></i></div></div>
       <h1 class="plate" tabindex="-1">${esc(p.name)}</h1>
       <div class="rank"><b>Nível ${level}</b><strong>${titleOf(level)}</strong></div>
@@ -145,8 +146,8 @@ function playerCard(p: Profile, records: AllRecords, progress: Progress, notice:
     ${Object.entries(body).map(([id, html]) => `<section data-section="${id}" aria-label="${SECTIONS[id as keyof typeof SECTIONS]}">${html}</section>`).join('')}</div>`;
 }
 
-export function profileTab({ profile, records, progress, editing, notice }: { profile: Profile; records: AllRecords; progress: Progress; editing: boolean; notice: string }): string {
-  return editing ? editor(profile, progress) + optionsBox() : playerCard(profile, records, progress, notice);
+export function profileTab({ profile, records, progress, account, editing, notice }: { profile: Profile; records: AllRecords; progress: Progress; account: AccountState; editing: boolean; notice: string }): string {
+  return editing ? editor(profile, progress, account, notice) + optionsBox(account) : playerCard(profile, records, progress, account, notice);
 }
 
 /** No resultado: a experiência ganha, o nível e o que ficou aberto. */

@@ -1,0 +1,45 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Um documento por jogador. O email nunca fica aqui, porque os outros jogadores podem ler isto.
+    match /users/{userId} {
+      function signedIn() {
+        return request.auth != null;
+      }
+      function isOwner() {
+        return signedIn() && request.auth.uid == userId;
+      }
+      function count(value, highest) {
+        return value is int && value >= 0 && value <= highest;
+      }
+      function validAvatar(avatar) {
+        return avatar is map
+          && avatar.keys().hasOnly(['icon', 'color', 'extra', 'scene'])
+          && avatar.keys().hasAll(['icon', 'color', 'extra', 'scene'])
+          && count(avatar.icon, 99) && count(avatar.color, 99) && count(avatar.extra, 99) && count(avatar.scene, 99);
+      }
+      // Só os campos que o jogo usa, com tamanhos limitados.
+      function validUser(user) {
+        return user.keys().hasOnly(['username', 'avatar', 'bestScore', 'totalPoints', 'gamesPlayed', 'rankedPoints', 'save', 'updatedAt'])
+          && user.keys().hasAll(['username', 'avatar', 'bestScore', 'totalPoints', 'gamesPlayed', 'rankedPoints', 'save', 'updatedAt'])
+          && user.username is string && user.username.size() <= 40
+          && validAvatar(user.avatar)
+          && count(user.bestScore, 1000000)
+          && count(user.totalPoints, 1000000000000)
+          && count(user.gamesPlayed, 10000000)
+          && count(user.rankedPoints, 100000)
+          && user.save is string && user.save.size() <= 20000
+          && user.updatedAt == request.time;
+      }
+
+      allow get: if signedIn();
+      // Tabelas de jogadores: no máximo 100 de cada vez, para poupar a quota.
+      allow list: if signedIn() && request.query.limit <= 100;
+      allow create, update: if isOwner() && validUser(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // Tudo o resto está fechado.
+  }
+}

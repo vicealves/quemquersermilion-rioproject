@@ -1,8 +1,8 @@
 import type { Match, Question } from './types';
 
-export function createMatch(questions: readonly Question[]): Match {
+export function createMatch(questions: readonly Question[], ranked = false): Match {
   if (questions.length === 0) throw new Error('Uma partida precisa de perguntas.');
-  return { questions, index: 0, correctCount: 0, selected: null, phase: 'question', usedHelps: [], hidden: [], poll: null };
+  return { questions, index: 0, correctCount: 0, results: [], ranked, helped: false, selected: null, phase: 'question', usedHelps: [], hidden: [], poll: null };
 }
 
 export function currentQuestion(match: Match): Question {
@@ -25,15 +25,16 @@ export function revealAnswer(match: Match): Match {
   return {
     ...match,
     phase: 'revealed',
+    results: [...match.results, isCorrect(match)],
     correctCount: match.correctCount + (isCorrect(match) ? 1 : 0),
   };
 }
 
 export function advance(match: Match): Match {
   if (match.phase !== 'revealed') return match;
-  if (!isCorrect(match)) return { ...match, phase: 'lost' };
-  if (match.index === match.questions.length - 1) return { ...match, phase: 'won' };
-  return { ...match, index: match.index + 1, selected: null, phase: 'question', hidden: [], poll: null };
+  if (!match.ranked && !isCorrect(match)) return { ...match, phase: 'lost' };
+  if (match.index === match.questions.length - 1) return { ...match, phase: match.ranked ? 'done' : 'won' };
+  return { ...match, index: match.index + 1, selected: null, phase: 'question', helped: false, hidden: [], poll: null };
 }
 
 export function scoreFor(correctCount: number, ladder: readonly number[]): number {

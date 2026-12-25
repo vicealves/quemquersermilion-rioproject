@@ -1,4 +1,4 @@
-# Quiz (nome provisório)
+# Debaixo da Língua (nome provisório)
 
 Jogo de perguntas para telemóvel, modo individual. TypeScript e Vite, sem framework.
 
@@ -12,9 +12,42 @@ Jogo de perguntas para telemóvel, modo individual. TypeScript e Vite, sem frame
 - `generator/`: gerador de perguntas e página de revisão (não vão para o jogo)
 - `src/game/`: regras, sem interface
 - `src/game/helps.ts`: ajudas (50:50, Público, Trocar)
+- `src/game/ranked.ts`: modo Competitivo (pontos, ligas e escolha da pergunta seguinte)
+- `src/game/calendar.ts`: Desafio do dia e Tema da semana, decididos pela data
 - `src/game/profile.ts`: perfil do jogador (só no dispositivo)
 - `src/ui/`: ecrãs e estilos
+- `src/ui/feedback.ts`: texto do botão "Dar opinião" (o jogo não envia nada sozinho)
 - `src/main.ts`: liga as regras aos ecrãs
+
+## Modos
+
+- **Jogar**: escolhes dificuldade e tema. 12 perguntas, acaba ao primeiro erro.
+- **Desafio do dia**: 12 perguntas iguais para quem tem a mesma versão do jogo, uma tentativa por dia. Segunda e terça Fácil, quarta e quinta Médio, sexta e sábado Difícil, domingo Expert.
+- **Competitivo**: sempre 12 perguntas, mesmo com erros. Os pontos sobem e descem a cada resposta, e a dificuldade segue os pontos. Acertar com ajuda vale metade. Sair a meio conta a pergunta aberta como errada.
+- **Tema da semana**: muda à segunda-feira e dá experiência a dobrar em qualquer modo.
+
+Sem conta, tudo fica guardado só no dispositivo. Os pontos são calculados no telemóvel, por isso quem souber mexer no código consegue falsificá-los, e mudar a data deixa repetir o desafio.
+
+## Conta e Firebase
+
+A conta é opcional e serve para guardar o progresso. Quem joga sem conta não contacta o Firebase.
+
+- `src/firebase.ts`: configuração do projeto (valores públicos)
+- `src/cloud.ts`: pedidos ao Authentication e ao Firestore
+- `src/account.ts`: sessão, e quando se lê e escreve
+- `src/game/save.ts`: o que se guarda, e como se junta o dispositivo com a conta
+- `src/ui/account-view.ts`: ecrãs de conta
+- `src/ui/legal.ts`: Política de Privacidade e Termos (atualizar também a data)
+- `firestore.rules`: cada um só escreve no seu documento, e quem tem sessão pode ler os perfis
+
+Coleção `users`, um documento por `uid`: `username`, `avatar`, `bestScore`, `totalPoints`, `gamesPlayed`, `rankedPoints`, `save` (o jogo completo, em texto) e `updatedAt`. O email não fica aqui.
+
+Gasto: 1 leitura ao abrir o jogo com sessão (ou ao voltar depois de 5 minutos) e 1 escrita no fim de cada partida ou ao mudar o perfil. Nunca a cada pergunta.
+
+## Publicar
+
+    npx firebase-tools@16 login    # só na primeira vez
+    npm run deploy                 # build, regras do Firestore e site
 
 ## Criar perguntas
 
