@@ -2,11 +2,60 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Um documento por jogador, que só o próprio lê e escreve.
-    match /users/{userId} {
-      function signedIn() {
-        return request.auth != null;
+    function signedIn() {
+      return request.auth != null;
+    }
+    // Administração: a conta tem uma ficha em «admins», entrou pelo Google e confirmou quem é há menos de 12 horas.
+    // A ordem interessa: a ficha só se lê se o resto estiver certo, para não gastar quota com quem não é.
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.auth_time > request.time.toMillis() / 1000 - 43200
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Quem é administrador. Só se cria e apaga na consola do Firebase: o jogo nunca escreve aqui.
+    match /admins/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Perguntas corrigidas ou desligadas.
+    match /config/questions {
+      allow get: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['fixes', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['fixes', 'updatedAt'])
+        && request.resource.data.fixes is string && request.resource.data.fixes.size() <= 500000
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Perguntas assinaladas: só contadores, sem dizer quem assinalou. Cada pedido soma 1 a um dos motivos.
+    match /reports/{questionId} {
+      function before(reason) {
+        return resource == null ? 0 : resource.data.get(reason, 0);
       }
+      function added(reason) {
+        return request.resource.data.get(reason, 0) - before(reason);
+      }
+      function oneMore() {
+        return added('errada') >= 0 && added('duas') >= 0 && added('confusa') >= 0 && added('antiga') >= 0
+          && added('errada') + added('duas') + added('confusa') + added('antiga') == 1;
+      }
+      function whole(reason) {
+        return request.resource.data.get(reason, 0) is int;
+      }
+      allow create, update: if signedIn()
+        && questionId.matches('[A-Za-z0-9-]{1,80}')
+        && request.resource.data.keys().hasOnly(['errada', 'duas', 'confusa', 'antiga', 'updatedAt'])
+        && whole('errada') && whole('duas') && whole('confusa') && whole('antiga')
+        && oneMore()
+        && request.resource.data.updatedAt == request.time;
+      allow get, list, delete: if isAdmin();
+    }
+
+    // Um documento por jogador, que só o próprio escreve. O administrador pode consultar.
+    match /users/{userId} {
       function isOwner() {
         return signedIn() && request.auth.uid == userId;
       }
@@ -36,8 +85,8 @@ service cloud.firestore {
           && user.updatedAt == request.time;
       }
 
-      // Sem «list»: ninguém pode percorrer os jogadores.
-      allow get: if isOwner();
+      allow get: if isOwner() || isAdmin();
+      allow list: if isAdmin();
       allow create, update: if isOwner() && validUser(request.resource.data);
       allow delete: if isOwner();
     }

@@ -1,5 +1,5 @@
 import { LEVEL_PLAN, THEMES } from '../config';
-import { pickQuestions } from './questions';
+import { pickQuestions, shuffleOptions } from './questions';
 import type { Difficulty, Question, ThemeId } from './types';
 
 /** O dia no relógio do jogador, contado desde 1970. Não depende do fuso nem da mudança da hora. */
@@ -26,10 +26,27 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** As mesmas perguntas, pela mesma ordem, para quem tiver o mesmo banco de perguntas. */
-export function dailyQuestions(pool: readonly Question[], day: number): Question[] {
-  const sorted = [...pool].sort((a, b) => (a.id < b.id ? -1 : 1));
-  return pickQuestions(sorted, dailyDifficulty(day), LEVEL_PLAN, seeded(day));
+/**
+ * As mesmas perguntas, pela mesma ordem, para quem tiver o mesmo banco de perguntas.
+ * `live`: o banco com as correções da administração. Só mudam as perguntas corrigidas ou desligadas, e o resto do dia fica igual para todos.
+ */
+export function dailyQuestions(bank: readonly Question[], day: number, live = bank): Question[] {
+  const byId = (a: Question, b: Question) => (a.id < b.id ? -1 : 1);
+  const original = new Map(bank.map((q) => [q.id, q]));
+  const now = new Map(live.map((q) => [q.id, q]));
+  const picked = pickQuestions([...bank].sort(byId), dailyDifficulty(day), LEVEL_PLAN, seeded(day));
+  const used = new Set(picked.map((q) => q.id));
+  return picked.map((q, i) => {
+    const current = now.get(q.id);
+    if (current && current === original.get(q.id)) return q;
+    const random = seeded(day * 100 + i);
+    if (current) return shuffleOptions(current, random);
+    const spare = live.filter((s) => s.difficulty === q.difficulty && s.level === q.level && !used.has(s.id)).sort(byId);
+    const other = spare[Math.floor(random() * spare.length)];
+    if (!other) return q;
+    used.add(other.id);
+    return shuffleOptions(other, random);
+  });
 }
 
 export interface Daily {

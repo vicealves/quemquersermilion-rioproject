@@ -38,11 +38,21 @@ A conta é opcional e serve para guardar o progresso. Quem joga sem conta não c
 - `src/game/save.ts`: o que se guarda, e como se junta o dispositivo com a conta
 - `src/ui/account-view.ts`: ecrãs de conta
 - `src/ui/legal.ts`: Política de Privacidade e Termos (atualizar também a data)
-- `firestore.rules`: cada um só lê e escreve no seu documento, e pontos impossíveis são recusados
+- `firestore.rules`: cada um só lê e escreve no seu documento, pontos impossíveis são recusados, e só o administrador consulta os outros
 
 Coleção `users`, um documento por `uid`: `username`, `avatar`, `bestScore`, `totalPoints`, `gamesPlayed`, `rankedPoints`, `save` (o jogo completo, em texto) e `updatedAt`. O email não fica aqui.
 
-Gasto: 1 leitura ao abrir o jogo com sessão (ou ao voltar depois de 5 minutos) e 1 escrita no fim de cada partida ou ao mudar o perfil. Nunca a cada pergunta.
+Gasto: 1 leitura ao abrir o jogo com sessão (ou ao voltar depois de 5 minutos), mais 1 por hora para as correções, e 1 escrita no fim de cada partida ou ao mudar o perfil. Nunca a cada pergunta.
+
+## Administração
+
+Menu dentro do jogo, em Perfil: números, perguntas assinaladas, e corrigir ou desligar perguntas. Código em `src/admin.ts` e `src/cloud-admin.ts`, descarregado só ao abrir. **Quem protege é o `firestore.rules`**, não o botão: a conta tem de ter uma ficha em `admins`, entrar pelo Google e confirmar quem é de 12 em 12 horas.
+
+Dar acesso: a pessoa entra no jogo com o Google; na consola do Firebase, copia-se o UID em Authentication e cria-se em Firestore o documento `admins/<UID>`, com um campo qualquer; a pessoa sai da conta e volta a entrar. Tirar acesso: apagar esse documento.
+
+- `config/questions`: as correções. Quem tem conta recebe-as ao abrir o jogo, no máximo uma hora depois. Quem joga sem conta só as recebe na publicação seguinte.
+- `reports/<pergunta>`: contadores das perguntas assinaladas, sem dizer quem assinalou.
+- Passar as correções para o jogo: em Perguntas, «Copiar correções», colar num ficheiro e correr `npm run correcoes -- ficheiro.json`. Depois publicar. Na correção seguinte, o menu esquece as que o jogo já tem.
 
 ## Segurança
 

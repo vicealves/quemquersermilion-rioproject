@@ -412,3 +412,5 @@ footer.legal-links { margin-top: auto; } .tab-jogar footer.legal-links { margin:
 @media (max-height: 500px) { .invite { width: min(30rem, calc(100% - 2rem)); } .invite .mascot { display: none; } .invite[open] { grid-template-columns: 1fr 1fr; } .invite > :not(.quiet) { grid-column: 1 / -1; } .invite .btn + .btn + .btn { margin-top: 0; } }
 
 .note a { color: inherit; }
+.verdict { display: flex; align-items: center; justify-content: space-between; gap: .5rem; } .flag { width: 2.75rem; height: 2.75rem; margin: -.5rem -.5rem -.5rem 0; display: grid; place-items: center; border-radius: 50%; } .flag:disabled { opacity: .45; cursor: default; }
+.report .error:empty { display: none; }

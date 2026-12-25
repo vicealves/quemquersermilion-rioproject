@@ -23,6 +23,7 @@ export const ICONS = {
   cadeado: icon('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   dia: icon('<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4M9 15l2 2 4-3.5"/>'),
   liga: icon('<path d="M12 3.5l2.6 5.2 5.8.8-4.2 4.1 1 5.7L12 16.6l-5.2 2.7 1-5.7-4.2-4.1 5.8-.8z"/>'),
+  bandeira: icon('<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>'),
   ok: icon('<path d="M5 13l5 5L19 7"/>'),
 };
 

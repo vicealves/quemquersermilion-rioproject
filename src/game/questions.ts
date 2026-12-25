@@ -55,7 +55,7 @@ export function shuffle<T>(items: readonly T[], random: () => number = Math.rand
   return out;
 }
 
-function shuffleOptions(q: Question, random: () => number): Question {
+export function shuffleOptions(q: Question, random: () => number): Question {
   const order = shuffle([0, 1, 2, 3], random);
   return {
     ...q,

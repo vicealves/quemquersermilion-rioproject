@@ -180,7 +180,7 @@ export interface RankView {
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n)}`;
 
 /** still: redesenha sem repetir a animação de entrada. */
-export function matchView(m: Match, still = false, rank: RankView | null = null, daily = false): string {
+export function matchView(m: Match, still = false, rank: RankView | null = null, daily = false, flag: 'sim' | 'feita' | null = null): string {
   const q = currentQuestion(m);
   const revealed = m.phase === 'revealed';
   const right = revealed && isCorrect(m);
@@ -204,7 +204,7 @@ export function matchView(m: Match, still = false, rank: RankView | null = null,
     .join('');
   const last = m.index === m.questions.length - 1;
   const feedback = revealed
-    ? `<section class="feedback ${right ? 'good' : 'bad'}"><h2>${right ? 'Certo!' : 'Não foi desta'}</h2>
+    ? `<section class="feedback ${right ? 'good' : 'bad'}"><div class="verdict"><h2>${right ? 'Certo!' : 'Não foi desta'}</h2>${flag ? `<button class="flag" data-action="report" ${flag === 'feita' ? 'disabled aria-label="Pergunta assinalada"' : 'aria-label="Assinalar erro nesta pergunta"'}>${ICONS.bandeira}</button>` : ''}</div>
       <p>${rank ? `<strong>${signed(rank.change)} pontos.</strong> ` : ''}${right ? (rank ? '' : `Tens ${pts(scoreFor(m.correctCount, LADDER))} pontos.`) : `A resposta certa é: ${esc(q.options[q.correctOptionIndex]!).replace(/\.$/, '')}.`} ${esc(q.explanation ?? '')}</p>
       <button class="btn" data-action="next">${(right || rank) && !last ? 'Próxima pergunta' : 'Ver resultado'}</button></section>`
     : '';

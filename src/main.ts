@@ -7,6 +7,8 @@ import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFo
 import { beginDaily, dailyDifficulty, dailyQuestions, dayOf, EMPTY_DAILY, loadDaily, playedToday, saveDaily, streakOf, weekTheme } from './game/calendar';
 import { drawTheme } from './game/draw';
 import { applyHelp } from './game/helps';
+import { applyFixes, fixesAreOld, loadFixes, parseFixes, saveFixes } from './game/fixes';
+import { rememberReport, reported, type Reason } from './game/reports';
 import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from './game/questions';
 import { log } from './log';
 import { ACCESSORIES, CHARACTERS, COLORS, cleanName, EMPTY_PROFILE, loadProfile, nameError, saveProfile, SCENES } from './game/profile';
@@ -17,6 +19,7 @@ import type { Difficulty, Help, Match, Question, ThemeId } from './game/types';
 import type { Game } from './game/save';
 import { createAccount } from './account';
 import { accountError, accountView, openInvite, type AccountMode } from './ui/account-view';
+import { openReport } from './ui/report';
 import { openLegal, type LegalId } from './ui/legal';
 import { avatar } from './ui/avatars';
 import { feedbackText, sendFeedback } from './ui/feedback';
@@ -34,7 +37,10 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 const live = document.querySelector<HTMLDivElement>('#live')!;
 document.title = APP_NAME;
 
-const { valid: pool, errors } = validateQuestions(QUESTIONS);
+const { valid: bank, errors } = validateQuestions(QUESTIONS);
+/** Correções feitas na administração, as últimas que este dispositivo recebeu. */
+let fixesAt = loadFixes().at;
+let pool = applyFixes(bank, parseFixes(loadFixes().text));
 if (errors.length) log('Perguntas inválidas ignoradas:\n' + errors.join('\n'));
 
 let tab: Tab = 'jogar';
@@ -70,11 +76,19 @@ const account = createAccount({
   apply: useGame,
   busy: playing,
   refresh: refreshHome,
+  fixesDue: () => fixesAreOld(fixesAt, Date.now()),
+  fixes: useFixes,
   reset: () => useGame({
     profile: EMPTY_PROFILE, progress: EMPTY_PROGRESS, ranked: EMPTY_RANKED, daily: EMPTY_DAILY,
     records: Object.fromEntries(Object.keys(DIFFICULTIES).map((d) => [d, EMPTY_RECORDS])) as AllRecords,
   }),
 });
+
+function useFixes(text: string): void {
+  fixesAt = Date.now();
+  pool = applyFixes(bank, parseFixes(text));
+  saveFixes(text, fixesAt);
+}
 
 function useGame(game: Game): void {
   ({ profile, records, progress, ranked, daily } = game);
@@ -106,7 +120,7 @@ function saveOnline(): void {
   account.changed();
   account.sync();
 }
-const drawMatch = (m: Match, still = false) => matchView(m, still, rank, kind === 'dia');
+const drawMatch = (m: Match, still = false) => matchView(m, still, rank, kind === 'dia', account.state.status !== 'dentro' ? null : reported().includes(currentQuestion(m).id) ? 'feita' : 'sim');
 
 function show(html: string, focus = 'h1'): void {
   app.innerHTML = html;
@@ -233,7 +247,7 @@ function playDaily(): void {
   if (playedToday(daily, day)) return openGate(dailyGate(todayState(), dailyDifficulty(day)));
   theme = null;
   play('dia', () => {
-    const m = createMatch(dailyQuestions(pool, day));
+    const m = createMatch(dailyQuestions(bank, day, pool));
     daily = beginDaily(daily, day);
     account.changed(); // Fica marcado já, para o caso de o jogo fechar a meio. Envia-se no fim.
     if (!saveDaily(daily)) log('Não foi possível guardar o desafio do dia.');
@@ -373,6 +387,38 @@ function next(): void {
     setMusic(suspense(match.index));
   }
   window.scrollTo(0, 0);
+}
+
+/** O menu só se descarrega aqui. Abrir não dá licença nenhuma: isso é com o firestore.rules. */
+async function adminMenu(): Promise<void> {
+  await ask('#logout-error', async () => {
+    const { openAdmin } = await import('./admin');
+    dropMatch();
+    openAdmin(app, { bank, apply: useFixes });
+  });
+}
+
+async function sendReport(button: HTMLButtonElement): Promise<void> {
+  const box = button.closest('dialog')!;
+  const buttons = box.querySelectorAll('button');
+  if (!match) return box.close();
+  const { id } = currentQuestion(match);
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    await account.report(id, button.dataset.reason as Reason);
+    rememberReport(id);
+    box.close();
+    const flag = app.querySelector<HTMLButtonElement>('.flag');
+    if (flag && match && currentQuestion(match).id === id) {
+      flag.disabled = true;
+      flag.setAttribute('aria-label', 'Pergunta assinalada');
+    }
+    live.textContent = 'Obrigado. Vamos rever esta pergunta.';
+  } catch (error) {
+    log(error);
+    buttons.forEach((b) => (b.disabled = false));
+    box.querySelector('.error')!.textContent = 'Não deu para enviar. Tenta outra vez.';
+  }
 }
 
 function openAccount(as: AccountMode): void {
@@ -531,8 +577,11 @@ app.addEventListener('click', (event) => {
   else if (action === 'feedback') void giveFeedback(button.parentElement!);
   else if (action === 'account') openAccount(button.dataset.mode as AccountMode);
   else if (action === 'google') withGoogle();
+  else if (action === 'admin') void adminMenu();
+  else if (action === 'report') openReport(app);
+  else if (action === 'report-send') void sendReport(button);
   else if (action === 'legal') openLegal(app, button.dataset.doc as LegalId);
-  else if (action === 'invite-close' || action === 'legal-close') button.closest('dialog')!.close();
+  else if (action === 'invite-close' || action === 'legal-close' || action === 'report-close') button.closest('dialog')!.close();
   else if (action === 'forgot') void forgot();
   else if (action === 'logout') void logout();
   else if (action === 'erase') app.querySelector<HTMLDialogElement>('#erase')?.showModal();
@@ -573,7 +622,7 @@ app.addEventListener('submit', (event) => {
   const form = event.target as HTMLFormElement;
   if (form.id === 'account') submitAccount(form);
   else if (form.id === 'erase-form') submitErase(form);
-  else submitProfile(form);
+  else if (form.id === 'profile') submitProfile(form);
 });
 startMotion();
 startSound();

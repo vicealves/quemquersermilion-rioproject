@@ -1,5 +1,6 @@
 import { log } from './log';
 import { merge, pack, summaryOf, unpack, type Game } from './game/save';
+import type { Reason } from './game/reports';
 import type { AccountState } from './ui/account-view';
 
 type Cloud = typeof import('./cloud');
@@ -15,6 +16,9 @@ interface Hooks {
   refresh: () => void;
   /** Volta ao início, como num dispositivo novo. */
   reset: () => void;
+  /** Está na altura de procurar perguntas corrigidas? */
+  fixesDue: () => boolean;
+  fixes: (text: string) => void;
 }
 
 const KEY = 'quiz.account.v1';
@@ -26,12 +30,14 @@ interface Owner {
   dirty: boolean;
   /** Ainda não se juntou o que aqui estava com o que está na conta. */
   joining: boolean;
+  /** Mostra o botão da administração. undefined: ainda não se sabe. */
+  admin?: boolean;
 }
 
 function loadOwner(): Owner | null {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Owner> | null;
-    return typeof raw?.uid === 'string' ? { uid: raw.uid, dirty: raw.dirty !== false, joining: raw.joining === true } : null;
+    return typeof raw?.uid === 'string' ? { uid: raw.uid, dirty: raw.dirty !== false, joining: raw.joining === true, ...(typeof raw.admin === 'boolean' && { admin: raw.admin }) } : null;
   } catch {
     return null;
   }
@@ -43,7 +49,7 @@ function loadOwner(): Owner | null {
  */
 export function createAccount(hooks: Hooks) {
   let owner = loadOwner();
-  let state: AccountState = { status: owner ? 'espera' : 'fora', email: '', password: false, pending: false };
+  let state: AccountState = { status: owner ? 'espera' : 'fora', email: '', password: false, pending: false, admin: owner?.admin === true };
   let loading: Promise<Cloud> | null = null;
   let running: Promise<boolean> | null = null;
   let pulled = false;
@@ -61,7 +67,7 @@ export function createAccount(hooks: Hooks) {
     } catch {
       // Sem armazenamento, a conta funciona até fechar o jogo.
     }
-    state = { ...state, pending: next?.dirty ?? false };
+    state = { ...state, pending: next?.dirty ?? false, admin: next?.admin === true };
   }
 
   async function exchange(): Promise<boolean> {
@@ -76,7 +82,7 @@ export function createAccount(hooks: Hooks) {
         const before = pack(hooks.game());
         const joined = !remote ? hooks.game() : owner.dirty ? merge(hooks.game(), remote, !owner.joining) : remote;
         pulled = true;
-        keep({ uid, dirty: !text || pack(joined) !== text, joining: false });
+        keep({ ...owner, dirty: !text || pack(joined) !== text, joining: false });
         if (pack(joined) !== before) {
           hooks.apply(joined);
           hooks.refresh();
@@ -91,6 +97,24 @@ export function createAccount(hooks: Hooks) {
     } catch (error) {
       log('Não foi possível guardar na conta. Fica para a próxima.', error);
       return false;
+    }
+  }
+
+  /** O que não faz falta para jogar: se falhar, tenta-se da próxima vez. */
+  async function extras(): Promise<void> {
+    if (!owner || state.status !== 'dentro') return;
+    const { uid } = owner;
+    try {
+      const { isAdmin, readFixes } = await cloud();
+      if (owner.admin === undefined) {
+        const admin = await isAdmin(uid);
+        if (owner?.uid !== uid) return;
+        keep({ ...owner, admin });
+        if (admin) hooks.refresh();
+      }
+      if (hooks.fixesDue()) hooks.fixes(await readFixes());
+    } catch (error) {
+      log('Sem correções novas.', error);
     }
   }
 
@@ -110,9 +134,12 @@ export function createAccount(hooks: Hooks) {
     const { uid, email, password } = await how(await cloud());
     if (owner && owner.uid !== uid) hooks.reset(); // Eram dados de outra conta.
     if (owner?.uid !== uid) keep({ uid, dirty: true, joining: true });
+    else keep({ uid, dirty: owner.dirty, joining: owner.joining }); // Volta a ver se é administrador.
     state = { ...state, status: 'dentro', email, password };
     pulled = false;
-    return sync();
+    const saved = await sync();
+    void extras();
+    return saved;
   }
 
   return {
@@ -134,6 +161,7 @@ export function createAccount(hooks: Hooks) {
       }
       hooks.refresh();
       await sync();
+      await extras();
     },
     /** Houve uma mudança para guardar. Só se envia com `sync`. */
     changed(): void {
@@ -144,11 +172,12 @@ export function createAccount(hooks: Hooks) {
     /** O jogo esteve fechado algum tempo: pode haver partidas de outro dispositivo. */
     stale(): void {
       pulled = false;
-      void sync();
+      void sync().then(extras);
     },
     register: (email: string, password: string) => enter((c) => c.register(email, password)),
     signIn: (email: string, password: string) => enter((c) => c.signIn(email, password)),
     google: (accepted: boolean) => enter((c) => c.google(accepted)),
+    report: async (id: string, reason: Reason) => (await cloud()).report(id, reason),
     forgot: async (email: string) => (await cloud()).forgot(email),
     /** false: há partidas por guardar e não se conseguiu enviá-las. */
     async leave(): Promise<boolean> {

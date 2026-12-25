@@ -11,6 +11,7 @@ export interface AccountState {
   password: boolean;
   /** Há partidas por enviar. */
   pending: boolean;
+  admin: boolean;
 }
 
 export type AccountMode = 'criar' | 'entrar';
@@ -44,7 +45,7 @@ export function accountView(mode: AccountMode): string {
 export function accountBox(a: AccountState): string {
   const body = a.status === 'dentro'
     ? `<p>Sessão iniciada<strong>${esc(a.email)}</strong></p><p class="note">${a.pending ? 'Há resultados por guardar. Tentamos outra vez quando houver rede.' : 'O teu progresso está guardado na conta.'}</p>
-      <div class="pair"><button data-action="logout">Sair da conta</button><button data-action="erase">Eliminar conta</button></div><p class="error" id="logout-error" role="alert"></p>
+      ${a.admin ? '<button class="btn" data-action="admin">Administração</button>' : ''}<div class="pair"><button data-action="logout">Sair da conta</button><button data-action="erase">Eliminar conta</button></div><p class="error" id="logout-error" role="alert"></p>
       <dialog id="erase"><form id="erase-form" novalidate><h2>Eliminar a conta?</h2><p>O email e o progresso guardado na conta desaparecem para sempre. O progresso deste telemóvel fica aqui.</p>
         ${a.password ? '<div class="field"><label for="erase-password">Confirma a palavra-passe</label><input id="erase-password" name="password" type="password" autocomplete="current-password"/></div>' : '<p>O Google vai pedir para confirmares que és tu.</p>'}
         <p class="error" id="erase-error" role="alert"></p><button class="btn" type="button" data-action="keep-account">Manter a conta</button><button class="btn quiet" type="submit">Eliminar para sempre</button></form></dialog>`

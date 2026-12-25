@@ -34,6 +34,7 @@ const DOCS: Record<LegalId, Doc> = {
       ['3. Armazenamento e Partilha de Dados', { list: [
         'Os dados são armazenados de forma segura através da infraestrutura Google Firebase (Firebase Authentication e Cloud Firestore), da Google. Os dados de autenticação podem ser tratados nos Estados Unidos, com as garantias previstas no RGPD.',
         'Os outros jogadores não têm acesso ao seu nome de utilizador, avatar, pontuações, progresso ou endereço de e-mail.',
+        'O responsável pelo jogo pode consultar o nome de utilizador, as pontuações e as estatísticas dos jogadores para gerir o jogo. Quando assinala uma pergunta com erro, guardamos apenas quantas vezes foi assinalada e o motivo, sem registar quem o fez.',
         'Para proteger as contas contra programas automáticos (bots), usamos o Firebase App Check com o reCAPTCHA Enterprise, da Google. Quando abre o ecrã de conta ou joga com sessão iniciada, a Google recebe dados técnicos, como o endereço IP e informação sobre o dispositivo, o navegador e a utilização da página, e pode guardar um cookie de segurança. Quem joga sem conta não passa por esta verificação.',
         'Não vendemos, alugamos nem partilhamos os seus dados pessoais com terceiros para fins comerciais ou publicitários.',
         'Não utilizamos cookies de rastreamento ou publicidade, recorrendo apenas ao armazenamento local do navegador estritamente necessário para manter a sua sessão ativa.',
