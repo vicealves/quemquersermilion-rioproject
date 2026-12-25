@@ -35,7 +35,7 @@ export function accountView(mode: AccountMode): string {
       ${fresh ? '' : '<button class="btn quiet" type="button" data-action="forgot">Esqueci-me da palavra-passe</button>'}
       <button class="btn quiet" type="button" data-action="account" data-mode="${fresh ? 'entrar' : 'criar'}">${fresh ? 'Já tenho conta' : 'Ainda não tenho conta'}</button>
     </form>
-    <p class="note">Guardamos o teu email, o nome e o boneco que escolheste e os teus resultados. Quem tiver conta pode ver o teu nome, boneco e resultados, mas nunca o email. Podes eliminar a conta no Perfil.</p>${fresh ? '' : legalFooter()}</main>`;
+    <p class="note">Guardamos o teu email, o nome e o boneco que escolheste e os teus resultados. Os outros jogadores não veem nada disto. Podes eliminar a conta no Perfil.</p>${fresh ? '' : legalFooter()}</main>`;
 }
 
 /** No Perfil: convite para criar conta, ou a sessão atual. */
@@ -82,8 +82,8 @@ const ERRORS: Record<string, string> = {
   'auth/invalid-email': 'Este email não parece certo. Vê se falta alguma letra.',
   'auth/missing-email': 'Escreve o teu email.',
   'auth/missing-password': 'Escreve a palavra-passe.',
-  'auth/weak-password': 'A palavra-passe precisa de pelo menos 6 caracteres.',
-  'auth/password-does-not-meet-requirements': 'Escolhe uma palavra-passe mais forte.',
+  'auth/weak-password': 'A palavra-passe precisa de pelo menos 8 caracteres.',
+  'auth/password-does-not-meet-requirements': 'Escolhe uma palavra-passe mais forte, com pelo menos 8 caracteres.',
   'auth/invalid-credential': 'O email ou a palavra-passe não estão certos.',
   'auth/wrong-password': 'O email ou a palavra-passe não estão certos.',
   'auth/user-not-found': 'O email ou a palavra-passe não estão certos.',

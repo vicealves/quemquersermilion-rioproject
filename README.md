@@ -38,11 +38,17 @@ A conta é opcional e serve para guardar o progresso. Quem joga sem conta não c
 - `src/game/save.ts`: o que se guarda, e como se junta o dispositivo com a conta
 - `src/ui/account-view.ts`: ecrãs de conta
 - `src/ui/legal.ts`: Política de Privacidade e Termos (atualizar também a data)
-- `firestore.rules`: cada um só escreve no seu documento, e quem tem sessão pode ler os perfis
+- `firestore.rules`: cada um só lê e escreve no seu documento, e pontos impossíveis são recusados
 
 Coleção `users`, um documento por `uid`: `username`, `avatar`, `bestScore`, `totalPoints`, `gamesPlayed`, `rankedPoints`, `save` (o jogo completo, em texto) e `updatedAt`. O email não fica aqui.
 
 Gasto: 1 leitura ao abrir o jogo com sessão (ou ao voltar depois de 5 minutos) e 1 escrita no fim de cada partida ou ao mudar o perfil. Nunca a cada pergunta.
+
+## Segurança
+
+- `firebase.json`: o browser só aceita código do próprio site e do login Google. Um serviço externo novo tem de ser acrescentado à `Content-Security-Policy`.
+- Os limites de pontos em `firestore.rules` seguem `LADDER` e `src/game/ranked.ts`. Se mudarem as regras do jogo, mudam os dois.
+- Não protegido: as respostas vão dentro do jogo, os pontos são calculados no telemóvel e o Desafio do dia segue a data do telemóvel. Antes de haver tabela de jogadores ou prémios, isto tem de passar para um servidor.
 
 ## Publicar
 

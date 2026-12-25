@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Um documento por jogador. O email nunca fica aqui, porque os outros jogadores podem ler isto.
+    // Um documento por jogador, que só o próprio lê e escreve.
     match /users/{userId} {
       function signedIn() {
         return request.auth != null;
@@ -25,17 +25,19 @@ service cloud.firestore {
           && user.keys().hasAll(['username', 'avatar', 'bestScore', 'totalPoints', 'gamesPlayed', 'rankedPoints', 'save', 'updatedAt'])
           && user.username is string && user.username.size() <= 40
           && validAvatar(user.avatar)
-          && count(user.bestScore, 1000000)
-          && count(user.totalPoints, 1000000000000)
-          && count(user.gamesPlayed, 10000000)
-          && count(user.rankedPoints, 100000)
+          && count(user.gamesPlayed, 1000000)
+          // Pontos impossíveis: cada partida dá no máximo 1 000 000, e o melhor resultado faz parte do total.
+          && count(user.totalPoints, user.gamesPlayed * 1000000)
+          && count(user.bestScore, 1000000) && user.bestScore <= user.totalPoints
+          // Competitivo: começa em 1100, nunca desce de 600 e ganha no máximo 32 pontos em cada uma das 12 perguntas.
+          && count(user.rankedPoints, 10000) && user.rankedPoints >= 600
+          && user.rankedPoints <= 1100 + user.gamesPlayed * 384
           && user.save is string && user.save.size() <= 20000
           && user.updatedAt == request.time;
       }
 
-      allow get: if signedIn();
-      // Tabelas de jogadores: no máximo 100 de cada vez, para poupar a quota.
-      allow list: if signedIn() && request.query.limit <= 100;
+      // Sem «list»: ninguém pode percorrer os jogadores.
+      allow get: if isOwner();
       allow create, update: if isOwner() && validUser(request.resource.data);
       allow delete: if isOwner();
     }

@@ -444,6 +444,7 @@ function submitAccount(form: HTMLFormElement): void {
   void ask('#account-error', async () => {
     if (!email) throw { code: 'auth/missing-email' };
     if (!password) throw { code: 'auth/missing-password' };
+    if (form.dataset.mode === 'criar' && password.length < 8) throw { code: 'auth/weak-password' };
     await entering(() => (form.dataset.mode === 'criar' ? account.register(email, password) : account.signIn(email, password)));
   });
 }

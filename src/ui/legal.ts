@@ -33,7 +33,7 @@ const DOCS: Record<LegalId, Doc> = {
         ] }],
       ['3. Armazenamento e Partilha de Dados', { list: [
         'Os dados são armazenados de forma segura através da infraestrutura Google Firebase (Firebase Authentication e Cloud Firestore), da Google. Os dados de autenticação podem ser tratados nos Estados Unidos, com as garantias previstas no RGPD.',
-        'Os outros jogadores com conta podem ver o seu nome de utilizador, avatar, pontuações e progresso no jogo. O seu endereço de e-mail nunca lhes é mostrado.',
+        'Os outros jogadores não têm acesso ao seu nome de utilizador, avatar, pontuações, progresso ou endereço de e-mail.',
         'Não vendemos, alugamos nem partilhamos os seus dados pessoais com terceiros para fins comerciais ou publicitários.',
         'Não utilizamos cookies de rastreamento ou publicidade, recorrendo apenas ao armazenamento local do navegador estritamente necessário para manter a sua sessão ativa.',
       ] }],
