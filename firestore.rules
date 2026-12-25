@@ -23,7 +23,7 @@ service cloud.firestore {
       function validUser(user) {
         return user.keys().hasOnly(['username', 'avatar', 'bestScore', 'totalPoints', 'gamesPlayed', 'rankedPoints', 'save', 'updatedAt'])
           && user.keys().hasAll(['username', 'avatar', 'bestScore', 'totalPoints', 'gamesPlayed', 'rankedPoints', 'save', 'updatedAt'])
-          && user.username is string && user.username.size() <= 40
+          && user.username is string && user.username.size() <= 40 && user.username.matches('[^<>\\x00-\\x1f]*')
           && validAvatar(user.avatar)
           && count(user.gamesPlayed, 1000000)
           // Pontos impossíveis: cada partida dá no máximo 1 000 000, e o melhor resultado faz parte do total.

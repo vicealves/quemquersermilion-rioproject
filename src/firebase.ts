@@ -1,4 +1,5 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, setLogLevel } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore/lite';
 
@@ -12,6 +13,13 @@ const app = initializeApp({
   appId: '1:399504473846:web:73d0b13ca2ff973c9136d7',
   // Sem measurementId: o jogo não usa o Google Analytics.
 });
+
+// No site publicado, o Firebase não escreve na consola do browser.
+if (!import.meta.env.DEV) setLogLevel('silent');
+
+/** Chave pública do reCAPTCHA Enterprise. Vazia: o App Check está desligado e nada vai para o reCAPTCHA. Ver «Segurança» no README. */
+const APP_CHECK_KEY: string = '';
+if (APP_CHECK_KEY) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true });
 
 /** A sessão fica guardada no browser (IndexedDB) e sobrevive a refrescar e a fechar. */
 export const auth = getAuth(app);

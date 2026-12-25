@@ -48,6 +48,13 @@ Gasto: 1 leitura ao abrir o jogo com sessão (ou ao voltar depois de 5 minutos) 
 
 - `firebase.json`: o browser só aceita código do próprio site e do login Google. Um serviço externo novo tem de ser acrescentado à `Content-Security-Policy`.
 - Os limites de pontos em `firestore.rules` seguem `LADDER` e `src/game/ranked.ts`. Se mudarem as regras do jogo, mudam os dois.
+- `src/log.ts`: avisos técnicos, só em desenvolvimento. O site publicado não escreve na consola nem leva sourcemaps.
+- App Check (contra bots): preparado e desligado. Para ligar, por esta ordem:
+  1. Criar uma chave reCAPTCHA Enterprise para os dois domínios do site e registá-la em App Check na consola do Firebase.
+  2. Pôr a chave pública em `APP_CHECK_KEY` (`src/firebase.ts`).
+  3. Na `Content-Security-Policy`, juntar `https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/` a `script-src`, `https://www.google.com/recaptcha/` a `frame-src`, e `https://www.google.com/recaptcha/ https://content-firebaseappcheck.googleapis.com` a `connect-src`.
+  4. Dizer na Política de Privacidade que o reCAPTCHA da Google é usado.
+  5. Publicar, ver as métricas uns dias e só depois obrigar (`Enforce`) no Firestore.
 - Não protegido: as respostas vão dentro do jogo, os pontos são calculados no telemóvel e o Desafio do dia segue a data do telemóvel. Antes de haver tabela de jogadores ou prémios, isto tem de passar para um servidor.
 
 ## Publicar

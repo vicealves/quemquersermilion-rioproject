@@ -1,7 +1,7 @@
 import { THEMES } from '../config';
 import type { ThemeId } from './types';
 
-/** Com conta, qualquer jogador com sessão o pode ler: não juntar aqui email, idade ou outros dados pessoais. */
+/** Vai para a conta do jogador: não juntar aqui email, idade ou outros dados pessoais. */
 export interface Profile {
   name: string;
   icon: number;
@@ -38,8 +38,9 @@ const KEY = 'quiz.profile.v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const browserStore = (): Store => window.localStorage;
 
+/** Tira também < e >, caracteres de controlo e os que invertem a direção do texto. O firestore.rules recusa os dois primeiros. */
 export function cleanName(name: string): string {
-  return name.replace(/\s+/g, ' ').trim();
+  return name.replace(/[<>\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export function nameError(name: string): string | null {

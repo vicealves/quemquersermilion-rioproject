@@ -32,7 +32,10 @@ export async function google(accepted: boolean): Promise<Person> {
   throw { code: 'conta/nova' };
 }
 
-export const forgot = (email: string) => sendPasswordResetEmail(auth, email);
+/** Um email sem conta não dá erro, para não se descobrir quem joga. */
+export const forgot = (email: string) => sendPasswordResetEmail(auth, email).catch((error: { code?: string }) => {
+  if (error.code !== 'auth/user-not-found') throw error;
+});
 export const leave = () => signOut(auth);
 
 const place = (uid: string) => doc(db, 'users', uid);

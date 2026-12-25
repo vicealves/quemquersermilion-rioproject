@@ -1,3 +1,4 @@
+import { log } from '../log';
 import { legalFooter, legalLinks } from './legal';
 import { mascot } from './mascots';
 import { esc, ICONS, SPOT } from './parts';
@@ -77,8 +78,9 @@ export function openInvite(root: HTMLElement, day: number): void {
   box.showModal();
 }
 
+/** Nenhuma mensagem diz se um email tem conta: quem o testasse ficava a saber quem joga. */
 const ERRORS: Record<string, string> = {
-  'auth/email-already-in-use': 'Já existe uma conta com este email. Toca em «Já tenho conta».',
+  'auth/email-already-in-use': 'Não deu para criar a conta com estes dados. Se já tens conta, toca em «Já tenho conta».',
   'auth/invalid-email': 'Este email não parece certo. Vê se falta alguma letra.',
   'auth/missing-email': 'Escreve o teu email.',
   'auth/missing-password': 'Escreve a palavra-passe.',
@@ -87,7 +89,7 @@ const ERRORS: Record<string, string> = {
   'auth/invalid-credential': 'O email ou a palavra-passe não estão certos.',
   'auth/wrong-password': 'O email ou a palavra-passe não estão certos.',
   'auth/user-not-found': 'O email ou a palavra-passe não estão certos.',
-  'auth/user-disabled': 'Esta conta foi desativada.',
+  'auth/user-disabled': 'O email ou a palavra-passe não estão certos.',
   'conta/nova': 'Ainda não tens conta. Marca a caixa e toca outra vez em «Continuar com o Google».',
   'auth/user-mismatch': 'Escolhe a mesma conta Google com que entraste.',
   'auth/too-many-requests': 'Muitas tentativas seguidas. Espera uns minutos.',
@@ -101,6 +103,6 @@ const CANCELLED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 
 export function accountError(error: unknown): string {
   const code = String((error as { code?: unknown } | null)?.code ?? '');
   if (CANCELLED.includes(code)) return '';
-  if (!ERRORS[code]) console.warn('Conta:', error);
+  if (!ERRORS[code]) log('Conta:', error);
   return ERRORS[code] ?? (navigator.onLine ? 'Não deu para ligar à conta. Tenta outra vez.' : ERRORS['auth/network-request-failed']!);
 }

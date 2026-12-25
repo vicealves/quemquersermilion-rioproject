@@ -7,7 +7,8 @@ import { advance, createMatch, currentQuestion, isCorrect, revealAnswer, scoreFo
 import { beginDaily, dailyDifficulty, dailyQuestions, dayOf, EMPTY_DAILY, loadDaily, playedToday, saveDaily, streakOf, weekTheme } from './game/calendar';
 import { drawTheme } from './game/draw';
 import { applyHelp } from './game/helps';
-import { pickQuestions, readiness, validateQuestions } from './game/questions';
+import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from './game/questions';
+import { log } from './log';
 import { ACCESSORIES, CHARACTERS, COLORS, cleanName, EMPTY_PROFILE, loadProfile, nameError, saveProfile, SCENES } from './game/profile';
 import { addMatch, EMPTY_PROGRESS, fromRecords, levelOf, loadProgress, lockOf, saveProgress, type Part } from './game/progress';
 import { aimQuestion, EMPTY_RANKED, loadRanked, rankedMatch, saveRanked, settle, settleOpen, stakes, valueOf, type Ranked } from './game/ranked';
@@ -34,7 +35,7 @@ const live = document.querySelector<HTMLDivElement>('#live')!;
 document.title = APP_NAME;
 
 const { valid: pool, errors } = validateQuestions(QUESTIONS);
-if (errors.length) console.error('Perguntas inválidas ignoradas:\n' + errors.join('\n'));
+if (errors.length) log('Perguntas inválidas ignoradas:\n' + errors.join('\n'));
 
 let tab: Tab = 'jogar';
 let mode: Difficulty = 'facil';
@@ -59,7 +60,7 @@ keepRanked(settleOpen(ranked)); // O jogo fechou a meio de uma pergunta.
 function keepRanked(next: Ranked): void {
   if (next === ranked) return;
   ranked = next;
-  if (!saveRanked(ranked)) console.warn('Não foi possível guardar os pontos.');
+  if (!saveRanked(ranked)) log('Não foi possível guardar os pontos.');
 }
 
 const playing = () => match !== null && ['question', 'submitted', 'revealed'].includes(match.phase);
@@ -77,7 +78,7 @@ const account = createAccount({
 
 function useGame(game: Game): void {
   ({ profile, records, progress, ranked, daily } = game);
-  if (![saveProfile(profile), saveRecords(records), saveProgress(progress), saveRanked(ranked), saveDaily(daily)].every(Boolean)) console.warn('Não foi possível guardar os dados da conta.');
+  if (![saveProfile(profile), saveRecords(records), saveProgress(progress), saveRanked(ranked), saveDaily(daily)].every(Boolean)) log('Não foi possível guardar os dados da conta.');
 }
 
 /** Redesenha o separador aberto, sem estragar o que o jogador esteja a escrever nem fechar uma pergunta aberta. */
@@ -235,7 +236,7 @@ function playDaily(): void {
     const m = createMatch(dailyQuestions(pool, day));
     daily = beginDaily(daily, day);
     account.changed(); // Fica marcado já, para o caso de o jogo fechar a meio. Envia-se no fim.
-    if (!saveDaily(daily)) console.warn('Não foi possível guardar o desafio do dia.');
+    if (!saveDaily(daily)) log('Não foi possível guardar o desafio do dia.');
     return m;
   });
 }
@@ -272,9 +273,9 @@ function play(as: typeof kind = 'livre', make = () => createMatch(pickQuestions(
     setMusic(suspense(0));
     window.scrollTo(0, 0);
   } catch (error) {
-    console.error(error);
+    log(error);
     dropMatch();
-    show(errorView(error instanceof Error ? error.message : 'Erro desconhecido.'));
+    show(errorView(error instanceof NotEnoughQuestionsError ? error.message : 'Tenta outra vez. Se continuar, fecha e abre o jogo.'));
   }
 }
 
@@ -319,7 +320,7 @@ function help(kindOfHelp: Help): void {
     match = after;
     if (kind === 'liga') aim(match);
   } catch (error) {
-    console.error(error);
+    log(error);
     live.textContent = 'Esta ajuda não está disponível.';
     return;
   }
@@ -340,7 +341,7 @@ function next(): void {
   if (match.phase === 'done') {
     const { progress: grown, gains } = addMatch(progress, records, match, weekTheme(today()));
     progress = grown;
-    if (!saveProgress(progress)) console.warn('Não foi possível guardar o progresso.');
+    if (!saveProgress(progress)) log('Não foi possível guardar o progresso.');
     show(rankedResult(match, profile, rankStart, ranked, progress, gains));
     playEffect(ranked.points > rankStart ? 'level' : 'end');
     setMusic('menu', 1800);
@@ -350,10 +351,10 @@ function next(): void {
     const { difficulty } = currentQuestion(match);
     const isRecord = score > records[difficulty].bestScore;
     records = { ...records, [difficulty]: addResult(records[difficulty], { score, correct: match.correctCount, won: match.phase === 'won' }) };
-    if (!saveRecords(records)) console.warn('Não foi possível guardar o recorde.');
+    if (!saveRecords(records)) log('Não foi possível guardar o recorde.');
     const after = addMatch(progress, records, match, weekTheme(today()));
     progress = after.progress;
-    if (!saveProgress(progress)) console.warn('Não foi possível guardar o progresso.');
+    if (!saveProgress(progress)) log('Não foi possível guardar o progresso.');
     show(resultView(match, profile, isRecord, progress, after.gains, kind === 'dia' ? daily.streak : 0));
     const won = match.phase === 'won';
     const news = after.gains.medals.length > 0 || levelOf(progress.xp) > levelOf(after.gains.before);

@@ -5,7 +5,7 @@ import { advance, createMatch, currentQuestion, revealAnswer, scoreFor, submitAn
 import { applyHelp } from '../src/game/helps';
 import { drawTheme } from '../src/game/draw';
 import { NotEnoughQuestionsError, pickQuestions, readiness, validateQuestions } from '../src/game/questions';
-import { EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
+import { cleanName, EMPTY_PROFILE, loadProfile, nameError, saveProfile } from '../src/game/profile';
 import { addResult, EMPTY_RECORDS, loadRecords, saveRecords } from '../src/game/records';
 import { addMatch, EMPTY_PROGRESS, fromRecords, levelOf, loadProgress, lockOf, MEDALS, nextReward, REWARDS, saveProgress, titleOf, xpFor, type MedalId, type Progress } from '../src/game/progress';
 import type { AllRecords } from '../src/game/records';
@@ -321,6 +321,14 @@ describe('som', () => {
     expect(audible(toggleMute({ ...DEFAULT_SOUND, music: false, effects: false }))).toBe(true);
     expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'effects', true)).toEqual({ music: false, effects: true, vibration: true, mute: false });
     expect(setSound({ ...DEFAULT_SOUND, mute: true }, 'vibration', false).mute).toBe(true);
+  });
+});
+
+describe('nome do jogador', () => {
+  it('perde HTML, controlo e texto invertido, e mantém acentos e emojis', () => {
+    expect(cleanName('<img src=x onerror=1>')).toBe('img src=x onerror=1');
+    expect(cleanName(' Zé\n\u0000 \u202eAna ')).toBe('Zé Ana');
+    expect(cleanName('Zé 👨‍👩‍👧 & «Ana»')).toBe('Zé 👨‍👩‍👧 & «Ana»');
   });
 });
 

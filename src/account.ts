@@ -1,3 +1,4 @@
+import { log } from './log';
 import { merge, pack, summaryOf, unpack, type Game } from './game/save';
 import type { AccountState } from './ui/account-view';
 
@@ -88,7 +89,7 @@ export function createAccount(hooks: Hooks) {
       if (owner?.uid === uid && sent === changes) keep({ ...owner, dirty: false });
       return true;
     } catch (error) {
-      console.warn('Não foi possível guardar na conta. Fica para a próxima.', error);
+      log('Não foi possível guardar na conta. Fica para a próxima.', error);
       return false;
     }
   }
